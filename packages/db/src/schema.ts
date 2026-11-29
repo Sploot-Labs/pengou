@@ -15,7 +15,7 @@ import {
   date,
 } from 'drizzle-orm/pg-core'
 import type { ContentSource } from '@splootlabs/library'
-import { user } from './auth-schema.js'
+import { session, user } from './auth-schema.js'
 
 export const planEnum = pgEnum('plan', ['free', 'pro'])
 export const roleEnum = pgEnum('role', ['owner', 'admin', 'member'])
@@ -345,3 +345,20 @@ export const demoDaily = pgTable(
     pk: primaryKey({ columns: [t.day, t.source] }),
   }),
 )
+
+// Espace choisi sur l'écran de consentement OAuth, par session de l'utilisateur : le fournisseur
+// OAuth le relit (`consentReferenceId`) au moment d'enregistrer l'autorisation et d'émettre le code,
+// ce qui lie l'autorisation à cet espace. La ligne est une revendication exclusive : un seul
+// consentement à la fois par session, identifié par `owner` (valeur aléatoire propre à la requête),
+// qui seul peut l'effacer. Durée courte (30 secondes) : le temps d'un appel au fournisseur.
+// Hors RLS et sans droit pour app_role : lu et écrit par la connexion privilégiée seulement.
+export const oauthWorkspaceChoice = pgTable('oauth_workspace_choice', {
+  sessionId: text('session_id')
+    .primaryKey()
+    .references(() => session.id, { onDelete: 'cascade' }),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => tenant.id, { onDelete: 'cascade' }),
+  owner: text('owner').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+})

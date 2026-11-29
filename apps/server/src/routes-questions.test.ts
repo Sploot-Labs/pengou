@@ -1,6 +1,14 @@
 import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import type { FastifyInstance } from 'fastify'
-import { startTestDb, runMigrations, ensureDefaultTenant } from '@splootlabs/db'
+import {
+  startTestDb,
+  runMigrations,
+  addSessionPlayer,
+  createGameSession,
+  ensureDefaultTenant,
+  recordAnswer,
+  tenantScope,
+} from '@splootlabs/db'
 import { createAuth } from '@splootlabs/auth'
 import { loadConfig } from '@splootlabs/shared'
 import { buildServer } from './app.js'
@@ -615,6 +623,58 @@ describe('routes CRUD /api/quizzes/:quizId/questions (protégées, scopées)', (
     const list = await app.inject({ method: 'GET', url: `/api/quizzes/${quizId}/questions`, headers: { cookie } })
     const body = list.json() as Array<{ id: string }>
     expect(body.some((q) => q.id === created.id)).toBe(false)
+
+    await app.close()
+  })
+
+  it("DELETE d'une question qui a reçu des réponses → 409 question_has_answers, et elle reste", async () => {
+    const app = await buildApp()
+    const cookie = await signUp(app, 'q-repondue@example.com')
+    const quiz = (
+      await app.inject({
+        method: 'POST',
+        url: '/api/quizzes',
+        payload: { title: 'Quiz répondu' },
+        headers: { 'content-type': 'application/json', cookie },
+      })
+    ).json() as { id: string; tenantId: string; ownerId: string }
+    const question = (
+      await app.inject({
+        method: 'POST',
+        url: `/api/quizzes/${quiz.id}/questions`,
+        payload: { type: 'mcq', prompt: 'Déjà jouée', timeLimit: 20, payload: validMcq },
+        headers: { 'content-type': 'application/json', cookie },
+      })
+    ).json() as { id: string }
+    const session = await createGameSession(tenantScope(ctx.db, quiz.tenantId), {
+      quizId: quiz.id,
+      hostId: quiz.ownerId,
+      pin: '787878',
+    })
+    const player = await addSessionPlayer(ctx.db, session!.id, { nickname: 'Ada', joinToken: 'route-reponse' })
+    await recordAnswer(ctx.db, {
+      sessionId: session!.id,
+      questionId: question.id,
+      playerId: player.id,
+      answer: { optionIndex: 0 },
+      timeMs: 900,
+      isCorrect: true,
+      points: 0,
+    })
+
+    const del = await app.inject({
+      method: 'DELETE',
+      url: `/api/quizzes/${quiz.id}/questions/${question.id}`,
+      headers: { cookie },
+    })
+    expect(del.statusCode).toBe(409)
+    expect(del.json()).toEqual({
+      error:
+        'Cette question a déjà reçu des réponses en partie : les rapports en dépendent, elle ne peut plus être supprimée.',
+      code: 'question_has_answers',
+    })
+    const list = await app.inject({ method: 'GET', url: `/api/quizzes/${quiz.id}/questions`, headers: { cookie } })
+    expect((list.json() as Array<{ id: string }>).map((q) => q.id)).toEqual([question.id])
 
     await app.close()
   })

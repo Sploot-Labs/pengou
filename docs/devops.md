@@ -81,6 +81,8 @@ Le volume `db-data` fige le mot de passe de la base au premier démarrage. Chang
 
 Le volume `media-data` contient les images envoyées depuis l'éditeur (montées dans `/app/data/media`). Il est à sauvegarder avec la base, par exemple : `docker run --rm -v <projet>_media-data:/data -v "$PWD":/backup alpine tar czf /backup/media.tgz -C /data .`. Les fichiers orphelins (image remplacée, question ou quiz supprimé) ne sont pas nettoyés automatiquement et comptent dans le quota de `MEDIA_QUOTA_MB` (100 Mo par workspace par défaut, en mode multi-tenant).
 
+`QUIZ_MAX_PER_WORKSPACE` (1000 par défaut) plafonne le nombre de quiz d'un espace de travail, archivés compris, quel que soit leur auteur et le chemin de création : éditeur, quiz d'exemple, bibliothèque, clé d'API ou MCP. Au-delà, la création répond 403 avec le code `workspace_quiz_limit` ; supprimer des quiz libère de la place, archiver non. `0` désactive le plafond. C'est un plafond souple : des créations simultanées peuvent le dépasser de quelques quiz. La partie de démonstration n'est pas concernée, son espace jetable ne reçoit qu'un quiz.
+
 Tant que le paquet GHCR est privé, l'hôte doit s'authentifier (`docker login ghcr.io`) avec un jeton disposant du scope `read:packages` pour tirer l'image.
 
 ### Moteurs de recherche
@@ -158,6 +160,24 @@ Sur le site, le bouton « Essayer sans compte » pointe vers `/demo?from=<slug-d
 
 Avant d'activer la fonction, jouez le scénario de charge `demo` (vingt parties de 30 joueurs, voir `docs/charge/README.md`).
 
+### Accès par API et par MCP
+
+Un hôte peut créer des clés API dans l'écran « Accès API et IA » de son espace et s'en servir pour appeler les routes de l'application depuis un script. Les routes ouvertes, les permissions et les erreurs sont décrites dans [`docs/api.md`](api.md). L'instance sert aussi sa référence, sans connexion : la page `/docs/api` de l'application et la description OpenAPI `GET /api/openapi.json`. Les adresses qui y figurent sont celles de `BETTER_AUTH_URL`. Avec `API_KEYS_ENABLED=false`, la description n'est plus servie (404) et la page le signale.
+
+Deux variables règlent cette fonction. `API_KEYS_ENABLED` (`true` par défaut) l'active : à `false`, les routes de clés répondent 404, la section de gestion de l'écran « Accès API et IA » n'est plus proposée et toute clé est refusée par un 401. `API_RATE_LIMIT_PER_MINUTE` (120 par défaut) fixe le nombre de requêtes par minute et par clé. La limite générale par adresse IP (`RATE_LIMIT_MAX`) s'applique en plus ; derrière un reverse proxy, `TRUSTED_PROXIES` doit être réglé pour qu'elle voie l'adresse du client.
+
+Une clé est stockée sous forme d'empreinte et n'apparaît en clair qu'à sa création. Les clés d'un utilisateur sont toutes révoquées quand il réinitialise ou change son mot de passe (y compris par `POST /api/auth/change-password`, qui fonctionne sans envoi d'e-mails).
+
+Le même écran permet de connecter un assistant IA par MCP : l'assistant ajoute l'adresse `<instance>/mcp` comme connecteur, l'hôte s'authentifie dans Pengou et approuve des permissions. Le parcours, les outils et les limites sont décrits dans [`docs/mcp.md`](mcp.md). Côté exploitation, quatre points comptent.
+
+Le reverse proxy doit transmettre `/mcp` et `/.well-known/` au serveur, comme le reste de l'application (les assistants découvrent le serveur d'autorisation par `/.well-known/`). Il ne doit pas mettre en tampon les réponses de `/mcp`, qui peuvent être des flux d'événements serveur (`text/event-stream`) : avec nginx, `proxy_buffering off` sur cette route. Il ne doit pas non plus ajouter son propre en-tête `Authorization: Bearer` (une authentification devant l'application, par exemple) : un en-tête Bearer passe avant le cookie de session, si bien que toutes les requêtes du navigateur échoueraient en 401.
+
+`MCP_ENABLED` (`true` par défaut) active le serveur MCP et la connexion OAuth qui l'accompagne. Les clients OAuth sont identifiés par le document de métadonnées qu'ils publient, ce qui suffit à la plupart des assistants. N'importe qui peut publier un tel document et y choisir le nom affiché sur l'écran de consentement ; Pengou filtre ce nom, le borne à 80 caractères et montre à côté l'hôte de l'adresse du document. `OAUTH_DYNAMIC_CLIENT_REGISTRATION` (`false` par défaut) ouvre en plus l'enregistrement dynamique des clients : à `true`, n'importe qui peut enregistrer un client auprès de votre instance sans compte ni document, avec un nom tout aussi libre. Ne l'activez que pour un client qui l'exige. `API_RATE_LIMIT_PER_MINUTE` limite aussi `/mcp`, par utilisateur.
+
+Le serveur doit pouvoir joindre en HTTPS sortant l'adresse du document de métadonnées de chaque client : il la lit à la première demande d'autorisation, puis la relit périodiquement (au plus une heure de cache). Un pare-feu qui bloque ces sorties empêche toute connexion d'assistant. Un client ainsi enregistré qui n'a ni autorisation ni jeton, et dont rien n'a montré d'activité depuis un jour (relecture de son document, affichage de l'écran de consentement), est purgé par la tâche horaire du serveur ; il est enregistré de nouveau à sa prochaine demande.
+
+OAuth et MCP exigent HTTPS, sauf sur une adresse de bouclage. Quand `BETTER_AUTH_URL` est en HTTP ailleurs, le serveur démarre quand même, coupe OAuth et MCP et journalise au démarrage l'avertissement « BETTER_AUTH_URL est en HTTP hors adresse de bouclage : OAuth et MCP sont désactivés, les clés API restent utilisables. » Les clés API continuent de fonctionner.
+
 ### Envoi d'e-mails
 
 Pengou envoie des e-mails transactionnels : réinitialisation du mot de passe et avis de modification une fois celle-ci faite, confirmation d'adresse à l'inscription et invitations à un espace de travail. Tout est optionnel. Sans transport configuré, l'application reste complète, simplement sans envoi.
@@ -202,11 +222,11 @@ Le domaine `pengou.fr` est authentifié dans Brevo (DKIM, DMARC) et l'expéditeu
 
 #### Sans transport
 
-Si `MAIL_TRANSPORT` est absente, le serveur démarre normalement et journalise un avertissement unique en production. La réinitialisation du mot de passe, la confirmation d'adresse et l'envoi des invitations sont désactivés : le lien « Mot de passe oublié » est masqué, le lien d'invitation reste copiable depuis l'écran de l'espace de travail, et aucune limite de quiz ne s'applique. Hors production, les messages qui auraient été envoyés sont écrits dans le journal, avec les tokens tronqués.
+Si `MAIL_TRANSPORT` est absente, le serveur démarre normalement et journalise un avertissement unique en production. La réinitialisation du mot de passe, la confirmation d'adresse et l'envoi des invitations sont désactivés : le lien « Mot de passe oublié » est masqué, le lien d'invitation reste copiable depuis l'écran de l'espace de travail, et la limite d'un quiz ne s'applique pas (le plafond `QUIZ_MAX_PER_WORKSPACE` reste actif). Hors production, les messages qui auraient été envoyés sont écrits dans le journal, avec les tokens tronqués.
 
 #### Comportements à connaître
 
-En mode `TENANCY_MODE=multi` et seulement si l'envoi est configuré, un compte dont l'adresse n'est pas confirmée ne peut posséder qu'un seul quiz actif (non archivé) ; désarchiver est soumis à la même règle. En mode `single`, ou sans envoi, aucune limite ne s'applique.
+En mode `TENANCY_MODE=multi` et seulement si l'envoi est configuré, un compte dont l'adresse n'est pas confirmée ne peut posséder qu'un seul quiz actif (non archivé) ; désarchiver est soumis à la même règle. En mode `single`, ou sans envoi, cette limite ne s'applique pas ; le plafond de quiz par espace (`QUIZ_MAX_PER_WORKSPACE`) s'applique dans tous les cas.
 
 Accepter une invitation par le lien reçu dans l'e-mail confirme l'adresse du compte, à condition que ce soit celle de l'invitation. Le lien copié à la main, qui ne porte pas la preuve `?v=` ajoutée à l'e-mail, ne confirme rien.
 

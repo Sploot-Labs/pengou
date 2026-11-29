@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { useSession } from './api/auth'
+import { hasOAuthQuery } from './api/oauth'
 import { useWorkspaces } from './api/workspace-context'
 import { useT } from './i18n/useT'
 import { TermsRevalidation } from './screens/TermsRevalidation'
@@ -40,6 +41,7 @@ export function RequireAuth({
 }) {
   const { user, loading, error, refresh, termsAcceptanceRequired } = useSession()
   const { t } = useT()
+  const location = useLocation()
 
   if (loading) {
     return (
@@ -67,13 +69,16 @@ export function RequireAuth({
   }
 
   if (!user) {
-    return <Navigate to="/login" replace />
+    // Une demande OAuth signée (écran de consentement) traverse la connexion : la requête suit.
+    return <Navigate to={hasOAuthQuery(location.search) ? `/login${location.search}` : '/login'} replace />
   }
 
   // Hôte invité (partie de démonstration) : il n'anime que sa démonstration. Partout ailleurs, il
   // est ramené à l'écran qui la lance ou la reprend ; le serveur lui refuse de toute façon ces routes.
+  // Une demande OAuth signée l'envoie plutôt vers /login, requête comprise : il s'y connecte avec un
+  // vrai compte et l'autorisation reprend, au lieu d'être perdue sur l'écran de démonstration.
   if (user.isAnonymous === true && !allowGuest) {
-    return <Navigate to="/demo" replace />
+    return <Navigate to={hasOAuthQuery(location.search) ? `/login${location.search}` : '/demo'} replace />
   }
 
   if (termsAcceptanceRequired && !allowPendingTerms) {

@@ -1,6 +1,55 @@
+import { Writable } from 'node:stream'
 import { describe, it, expect } from 'vitest'
+import Fastify, { type FastifyInstance } from 'fastify'
 import { buildServer } from './app'
 import { loadConfig } from '@splootlabs/shared'
+
+/** Flux pino capturé en mémoire : une entrée JSON par ligne. */
+function captureLog(): { stream: Writable; entries: () => Array<Record<string, unknown>> } {
+  const lines: string[] = []
+  const stream = new Writable({
+    write(chunk, _enc, done) {
+      lines.push(...String(chunk).split('\n').filter(Boolean))
+      done()
+    },
+  })
+  return { stream, entries: () => lines.map((line) => JSON.parse(line) as Record<string, unknown>) }
+}
+
+const SQL_MESSAGE = 'Failed query: delete from "quiz" where "quiz"."id" = $1\nparams: secret-du-parametre'
+
+/** Routes qui échouent de diverses façons, posées à l'identique sur l'application et sur un Fastify nu. */
+function failingRoutes(app: FastifyInstance): void {
+  app.get('/boom', async () => {
+    throw new Error(SQL_MESSAGE, { cause: Object.assign(new Error('panne'), { code: '08006' }) })
+  })
+  app.get('/indisponible', async () => {
+    throw Object.assign(new Error('base injoignable : secret-de-la-panne'), { statusCode: 503 })
+  })
+  app.get('/teapot', async () => {
+    throw Object.assign(new Error('refus explicite'), { statusCode: 418, code: 'MON_CODE' })
+  })
+  app.get('/statut-pose', async (_request, reply) => {
+    reply.code(422)
+    throw new Error('statut posé par la route')
+  })
+  app.post('/json', async (request) => ({ recu: request.body }))
+  app.post(
+    '/valide',
+    { schema: { body: { type: 'object', required: ['nom'], properties: { nom: { type: 'string' } } } } },
+    async () => ({ ok: true }),
+  )
+}
+
+type Probe = { method: 'GET' | 'POST'; url: string; payload?: string; headers?: Record<string, string> }
+
+const BELOW_500: Probe[] = [
+  { method: 'GET', url: '/teapot' },
+  { method: 'GET', url: '/statut-pose' },
+  { method: 'POST', url: '/json', payload: '', headers: { 'content-type': 'application/json' } },
+  { method: 'POST', url: '/json', payload: '{"a":', headers: { 'content-type': 'application/json' } },
+  { method: 'POST', url: '/valide', payload: '{}', headers: { 'content-type': 'application/json' } },
+]
 
 describe('GET /health', () => {
   it('renvoie ok avec le mode runtime', async () => {
@@ -189,6 +238,103 @@ describe("garde d'origine des requêtes mutantes", () => {
     const app = await serveur()
     const res = await app.inject({ method: 'GET', url: '/health', headers: { origin: 'https://evil.example' } })
     expect(res.statusCode).toBe(200)
+    await app.close()
+  })
+})
+
+describe("réponses d'erreur", () => {
+  it('une erreur inattendue répond 500 sans son message, et reste journalisée en entier', async () => {
+    const log = captureLog()
+    const app = await buildServer(loadConfig({ NODE_ENV: 'test' }), { logStream: log.stream })
+    failingRoutes(app)
+    const res = await app.inject({ method: 'GET', url: '/boom' })
+    expect(res.statusCode).toBe(500)
+    expect(res.headers['content-type']).toContain('application/json')
+    expect(res.json()).toEqual({ error: 'Une erreur interne est survenue.' })
+    expect(res.body).not.toMatch(/secret|delete from|Failed query/)
+    await app.close()
+
+    const logged = log.entries().filter((entry) => entry.level === 50)
+    expect(logged).toHaveLength(1)
+    expect(logged[0]).toMatchObject({
+      msg: SQL_MESSAGE,
+      // Le sérialiseur de pino ajoute au message ceux des causes.
+      err: { type: 'Error', message: `${SQL_MESSAGE}: panne` },
+      req: { method: 'GET', url: '/boom' },
+      res: { statusCode: 500 },
+    })
+  })
+
+  it("garde le statut d'origine d'une erreur 5xx, sans son message", async () => {
+    const app = await buildServer(loadConfig({ NODE_ENV: 'test' }))
+    failingRoutes(app)
+    const res = await app.inject({ method: 'GET', url: '/indisponible' })
+    expect(res.statusCode).toBe(503)
+    expect(res.json()).toEqual({ error: 'Une erreur interne est survenue.' })
+    await app.close()
+  })
+
+  it('laisse les erreurs de statut inférieur à 500 exactement comme le gestionnaire de Fastify', async () => {
+    const app = await buildServer(loadConfig({ NODE_ENV: 'test' }))
+    failingRoutes(app)
+    const bare = Fastify()
+    failingRoutes(bare)
+    for (const probe of BELOW_500) {
+      const [ours, reference] = [await app.inject(probe), await bare.inject(probe)]
+      const label = `${probe.method} ${probe.url} ${probe.payload ?? ''}`
+      expect(reference.statusCode, label).toBeGreaterThanOrEqual(400)
+      expect(reference.statusCode, label).toBeLessThan(500)
+      expect(ours.statusCode, label).toBe(reference.statusCode)
+      expect(ours.headers['content-type'], label).toBe(reference.headers['content-type'])
+      expect(ours.body, label).toBe(reference.body)
+    }
+    // Les deux refus de corps JSON que le guide décrit, à la lettre.
+    const empty = await app.inject(BELOW_500[2]!)
+    expect(empty.json()).toEqual({
+      statusCode: 400,
+      code: 'FST_ERR_CTP_EMPTY_JSON_BODY',
+      error: 'Bad Request',
+      message: "Body cannot be empty when content-type is set to 'application/json'",
+    })
+    expect(((await app.inject(BELOW_500[3]!)).json() as { code: string }).code).toBe('FST_ERR_CTP_INVALID_JSON_BODY')
+    await app.close()
+    await bare.close()
+  })
+
+  it('laisse le 429 de la limite par adresse IP tel que @fastify/rate-limit le rend', async () => {
+    const app = await buildServer(loadConfig({ NODE_ENV: 'test', RATE_LIMIT_MAX: '1' }))
+    await app.inject({ method: 'GET', url: '/health' })
+    const res = await app.inject({ method: 'GET', url: '/health' })
+    expect(res.statusCode).toBe(429)
+    expect(res.headers['retry-after']).toBe('60')
+    expect(res.json()).toEqual({
+      statusCode: 429,
+      error: 'Too Many Requests',
+      message: 'Rate limit exceeded, retry in 1 minute',
+    })
+    await app.close()
+  })
+
+  it("passe par le gestionnaire d'une portée, puis par le nôtre si elle relance une erreur 5xx", async () => {
+    const app = await buildServer(loadConfig({ NODE_ENV: 'test' }))
+    await app.register(async (scope) => {
+      scope.setErrorHandler((err, _req, reply) => {
+        if ((err as { statusCode?: number }).statusCode === 404) return reply.code(404).send({ error: 'not found' })
+        return reply.send(err)
+      })
+      scope.get('/portee/absent', async () => {
+        throw Object.assign(new Error('absent'), { statusCode: 404 })
+      })
+      scope.get('/portee/boom', async () => {
+        throw new Error(SQL_MESSAGE)
+      })
+    })
+    const absent = await app.inject({ method: 'GET', url: '/portee/absent' })
+    expect(absent.statusCode).toBe(404)
+    expect(absent.json()).toEqual({ error: 'not found' })
+    const boom = await app.inject({ method: 'GET', url: '/portee/boom' })
+    expect(boom.statusCode).toBe(500)
+    expect(boom.json()).toEqual({ error: 'Une erreur interne est survenue.' })
     await app.close()
   })
 })

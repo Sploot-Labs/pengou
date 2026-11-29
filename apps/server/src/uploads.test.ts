@@ -64,6 +64,12 @@ describe('service des images envoyées', () => {
     expect([403, 404]).toContain(res.statusCode)
   })
 
+  it("rend le 404 de son propre gestionnaire d'erreur pour un fichier caché", async () => {
+    const res = await app.inject({ method: 'GET', url: '/uploads/t1/.secret.png' })
+    expect(res.statusCode).toBe(404)
+    expect(res.json()).toEqual({ error: 'not found' })
+  })
+
   it('pas de listing de dossier', async () => {
     for (const url of ['/uploads/t1/', '/uploads/t1', '/uploads/']) {
       const res = await app.inject({ method: 'GET', url })

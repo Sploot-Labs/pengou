@@ -23,6 +23,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * On ne distingue PAS « non membre » de « membre sans la capacité » dans la réponse (403 générique)
  * pour ne pas divulguer l'existence d'un workspace à un non-membre.
  *
+ * Pour une clé API, le `:tenantId` doit être l'espace de la clé (403 sinon).
+ *
  * Comme `requireUser`, un refus renvoie `reply` pour que Fastify n'exécute jamais le gestionnaire.
  */
 export function requirePermission(systemDb: Db, cap: Capability) {
@@ -34,7 +36,15 @@ export function requirePermission(systemDb: Db, cap: Capability) {
     if (!tenantId || !UUID_RE.test(tenantId)) {
       return reply.code(400).send({ error: 'Identifiant de workspace invalide.' })
     }
-    const role = await getMembershipRole(systemDb, request.user.id, tenantId)
+    // Une clé API est liée à un espace : tout autre `:tenantId` est refusé, même si son titulaire en
+    // est membre. Le rôle a alors déjà été relu par `requireUser` pour cette requête.
+    const principal = request.principal
+    if (principal?.tenantId && principal.tenantId.toLowerCase() !== tenantId.toLowerCase()) {
+      return reply.code(403).send({ error: 'Accès refusé à ce workspace.' })
+    }
+    const role = principal?.tenantId
+      ? (principal.role ?? null)
+      : await getMembershipRole(systemDb, request.user.id, tenantId)
     if (!role || !hasPermission(role, cap)) {
       return reply.code(403).send({ error: 'Accès refusé à ce workspace.' })
     }

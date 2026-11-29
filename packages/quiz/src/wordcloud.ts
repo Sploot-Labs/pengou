@@ -9,6 +9,15 @@ const collator = new Intl.Collator('fr')
 
 export type WordcloudPayload = Record<string, never>
 
+/**
+ * Le nuage de mots n'a aucun réglage : son payload est un objet vide. `validatePayload` ignore ce
+ * qu'on lui passe ; ce schéma ne sert qu'à le décrire (outils MCP).
+ */
+export const wordcloudPayloadSchema = z.object({})
+
+/** Payload valide, montré aux assistants IA (outil MCP `get_context`). */
+export const wordcloudPayloadExample: WordcloudPayload = {}
+
 function cleanWord(value: string): string {
   return value.trim().replace(/\s+/g, ' ')
 }

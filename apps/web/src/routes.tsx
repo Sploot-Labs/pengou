@@ -13,11 +13,14 @@ import { Join } from './screens/Join'
 import { Library } from './screens/Library'
 import { Demo } from './screens/Demo'
 import { Login } from './screens/Login'
+import { OAuthConsent } from './screens/OAuthConsent'
 import { PlayerLive } from './screens/PlayerLive'
 import { ResetPassword } from './screens/ResetPassword'
 import { RouteError } from './screens/RouteError'
 import { SessionReport } from './screens/SessionReport'
 import { Signup } from './screens/Signup'
+import { ApiAccess } from './screens/ApiAccess'
+import { ApiDocs } from './screens/ApiDocs'
 import { AcceptInvitation } from './screens/AcceptInvitation'
 import { WorkspaceSettings } from './screens/WorkspaceSettings'
 import { ThemeProvider } from './theme/ThemeProvider'
@@ -171,6 +174,24 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        // Accès API et IA : clés API (et, plus tard, connexion MCP). Protégé, sans socket partagée.
+        path: '/access',
+        element: (
+          <RequireAuth>
+            <ApiAccess />
+          </RequireAuth>
+        ),
+      },
+      {
+        // Consentement d'une application d'IA (OAuth) : le fournisseur y redirige avec la requête signée.
+        path: '/oauth/consent',
+        element: (
+          <RequireAuth>
+            <OAuthConsent />
+          </RequireAuth>
+        ),
+      },
+      {
         // Acceptation d'invitation (Slice 3c) — PUBLIQUE : l'aperçu ne requiert pas de session (le
         // token est la capacité), et un invité sans compte doit pouvoir voir puis s'inscrire.
         path: '/invitations/:token',
@@ -195,6 +216,8 @@ export const router = createBrowserRouter([
       { path: '/screen/:sessionId', element: <BigScreen /> },
       // Crédits des questions de la bibliothèque : publics, les mentions de l'interface y renvoient.
       { path: '/credits', element: <Credits /> },
+      // Documentation de l'API : publique, pour être lue avant de créer une clé.
+      { path: '/docs/api', element: <ApiDocs /> },
     ],
   },
 ])

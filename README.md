@@ -46,7 +46,9 @@ calculé côté serveur avec un bonus de rapidité, donc impossible à truquer d
 - Rapports de partie : scores, réponses, export CSV.
 - Multi-tenant : mode `single` pour le self-host, mode `multi` pour le SaaS.
 - Authentification intégrée : e-mail et mot de passe, plus OAuth Google, GitHub et Facebook en option.
-- Trois langues : français (par défaut), anglais et espagnol, au choix de chacun depuis le sélecteur de langue. Pour en ajouter une, déclarez-la dans `packages/shared/src/i18n.ts`, puis complétez les catalogues par écran (`apps/web/src/i18n/catalog/`), le catalogue serveur `apps/server/src/i18n/`, les gabarits d'e-mail de `packages/mail/src/templates/` et le quiz d'exemple `apps/server/src/example-quiz.ts` (TypeScript signale toute traduction manquante).
+- Trois langues : français (par défaut), anglais et espagnol, au choix de chacun depuis le sélecteur de langue. Pour en ajouter une, déclarez-la dans `packages/shared/src/i18n.ts`, puis complétez les catalogues par écran (`apps/web/src/i18n/catalog/`), le catalogue serveur `apps/server/src/i18n/`, celui de la description de l'API `apps/server/src/openapi/i18n/`, les gabarits d'e-mail de `packages/mail/src/templates/` et le quiz d'exemple `apps/server/src/example-quiz.ts` (TypeScript ou les tests signalent toute traduction manquante).
+- Accès par clé API : un script ou un outil d'automatisation crée des quiz, tire des questions de la bibliothèque et exporte des rapports. Chaque instance sert sa référence : la page `/docs/api` et la description OpenAPI `GET /api/openapi.json`. Voir [`docs/api.md`](docs/api.md).
+- Accès par assistant IA : un assistant compatible MCP se connecte à `/mcp`, avec l'accord de l'hôte, pour créer des quiz, tirer des questions de la bibliothèque et lire des rapports. Voir [`docs/mcp.md`](docs/mcp.md).
 
 ## Démarrer en une commande (Docker)
 
@@ -105,14 +107,14 @@ pnpm build       # build de tous les packages
 
 ```
 apps/
-  server/   Fastify et Socket.IO : API REST, passerelle temps réel, service du SPA
+  server/   Fastify et Socket.IO : API REST, point MCP (/mcp), passerelle temps réel, service du SPA
   web/      React (Vite) : éditeur de quiz, vues hôte, grand écran et joueur
 packages/
   game/     moteur de jeu pur (machine à phases, scoring), sans dépendance de stockage
   quiz/     types de questions, validation (zod) et scoring
   db/       schéma Drizzle, migrations et repos (Postgres)
   auth/     Better Auth (sessions, OAuth)
-  shared/   configuration (zod) partagée
+  shared/   configuration (zod) et catalogue des permissions d'API, partagés
 ```
 
 Le moteur de jeu (`packages/game`) est pur et déterministe : ses effets (`now`, génération de

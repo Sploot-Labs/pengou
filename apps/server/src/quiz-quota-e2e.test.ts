@@ -59,8 +59,12 @@ afterAll(async () => {
   await ctx?.stop()
 })
 
-async function buildApp(mailer: Mailer | undefined, mode: 'single' | 'multi' = 'multi'): Promise<FastifyInstance> {
-  const config = loadConfig({ NODE_ENV: 'test', TENANCY_MODE: mode })
+async function buildApp(
+  mailer: Mailer | undefined,
+  mode: 'single' | 'multi' = 'multi',
+  env: Record<string, string> = {},
+): Promise<FastifyInstance> {
+  const config = loadConfig({ NODE_ENV: 'test', TENANCY_MODE: mode, ...env })
   const auth = createAuth(ctx.db, {
     secret: 'test-secret-at-least-32-chars-long!!',
     baseURL: 'http://localhost:3000',
@@ -185,5 +189,51 @@ describe('e2e : un seul quiz actif sans adresse confirmée', () => {
       expect((await create(app, u, 'Autre')).statusCode).toBe(201)
       await app.close()
     }
+  })
+})
+
+describe('e2e : plafond de quiz par espace', () => {
+  const CAP_REFUSAL = {
+    code: 'workspace_quiz_limit',
+    error: "Cet espace a atteint le nombre maximal de quiz (2). Supprimez des quiz pour en créer d'autres.",
+  }
+  const example = (app: FastifyInstance, u: User) =>
+    app.inject({ method: 'POST', url: '/api/quizzes/example', headers: { cookie: u.cookie, ...u.tenant } })
+  const post = (app: FastifyInstance, u: User, url: string) =>
+    app.inject({ method: 'POST', url, headers: { cookie: u.cookie, ...u.tenant } })
+
+  it('compte les quiz archivés et refuse tous les chemins de création', async () => {
+    const app = await buildApp(undefined, 'multi', { QUIZ_MAX_PER_WORKSPACE: '2' })
+    const u = await signUp(app, 'plafond-a@example.com')
+    const first = (await create(app, u)).json() as { id: string }
+    expect((await post(app, u, `/api/quizzes/${first.id}/archive`)).statusCode).toBe(200)
+    expect((await example(app, u)).statusCode).toBe(201)
+    for (const res of [
+      await create(app, u, 'Trois'),
+      await duplicate(app, u),
+      await compose(app, u),
+      await example(app, u),
+    ]) {
+      expect(res.statusCode).toBe(403)
+      expect(res.json()).toEqual(CAP_REFUSAL)
+    }
+    // Restaurer ne crée rien : le nombre total de quiz de l'espace ne change pas.
+    expect((await post(app, u, `/api/quizzes/${first.id}/restore`)).statusCode).toBe(200)
+    // Supprimer libère une place.
+    const removed = await app.inject({
+      method: 'DELETE',
+      url: `/api/quizzes/${first.id}`,
+      headers: { cookie: u.cookie, ...u.tenant },
+    })
+    expect(removed.statusCode).toBe(200)
+    expect((await create(app, u, 'Trois')).statusCode).toBe(201)
+    await app.close()
+  })
+
+  it('0 désactive le plafond', async () => {
+    const app = await buildApp(undefined, 'multi', { QUIZ_MAX_PER_WORKSPACE: '0' })
+    const u = await signUp(app, 'plafond-b@example.com')
+    for (let i = 0; i < 3; i++) expect((await create(app, u, `Quiz ${i}`)).statusCode).toBe(201)
+    await app.close()
   })
 })

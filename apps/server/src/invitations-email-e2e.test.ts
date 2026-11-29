@@ -446,6 +446,9 @@ describe('e2e : limite de débit des invitations', () => {
 
     const over = await invite(app, tenantId, cookie, 'limite-de-trop@example.com')
     expect(over.statusCode).toBe(429)
+    // Sans code, avec le délai d'attente en secondes : la forme que décrit docs/api.md.
+    expect(over.json()).toEqual({ error: "Trop d'invitations envoyées en une heure. Réessayez plus tard." })
+    expect(Number(over.headers['retry-after'])).toBeGreaterThan(0)
 
     // La clé est l'utilisateur : un autre administrateur du même poste n'est pas bloqué.
     const other = await setupOwner(app, 'inv-limite-autre@example.com')

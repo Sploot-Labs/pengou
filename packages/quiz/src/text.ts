@@ -4,11 +4,14 @@ import { speedBonus } from './scoring.js'
 
 // Bornes de longueur (P2) : réponses acceptées ≤ 200 car., et 20 réponses valides max —
 // évite l'abus stockage sur le payload de question.
-const textSchema = z.object({
+export const textPayloadSchema = z.object({
   answers: z.array(z.string().min(1).max(200)).min(1).max(20),
   caseSensitive: z.boolean().optional().default(false),
 })
-export type TextPayload = z.infer<typeof textSchema>
+export type TextPayload = z.infer<typeof textPayloadSchema>
+
+/** Payload valide, montré aux assistants IA (outil MCP `get_context`). */
+export const textPayloadExample: TextPayload = { answers: ['Paris', 'Paname'], caseSensitive: false }
 
 // Réponse joueur bornée à 500 car. (P2) : un joueur ne peut pas soumettre un mégaoctet
 // (re-diffusé/persisté), tout en laissant de la marge pour une réponse libre légitime.
@@ -47,7 +50,7 @@ export function normalizeText(value: string, caseSensitive: boolean): string {
 export const text: QuestionTypeDef<TextPayload, TextAnswer> = {
   key: 'text',
   scored: true,
-  validatePayload: (raw) => textSchema.parse(raw),
+  validatePayload: (raw) => textPayloadSchema.parse(raw),
   validateAnswer: (raw) => answerSchema.parse(raw),
   playerView: () => ({}), // pas de `answers`
   isCorrect: (p, a) => {

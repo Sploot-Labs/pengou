@@ -52,21 +52,33 @@ const PATTERNS: Pattern[] = Object.keys(serverCatalog.en)
     return { key, names, regex: new RegExp(`^${source}$`, 's') }
   })
 
-/** Correspondance exacte, puis clés à marqueurs ; inconnu : message inchangé. */
-export function localizeMessage(message: string, lang: Lang): string {
-  if (lang === 'fr') return message
-  const catalog: Record<string, string> = serverCatalog[lang]
+/** Marqueur dont la valeur est elle-même un message du catalogue (« Question 3 : <refus> »). */
+const NESTED_MESSAGE = 'message'
+
+/**
+ * Correspondance exacte, puis clés à marqueurs ; inconnu : message inchangé. La valeur d'un marqueur
+ * `{message}` est traduite à son tour, sur un seul niveau ; les autres valeurs (identifiants, texte
+ * saisi) ne sont jamais traduites.
+ */
+function localizeIn(catalog: Record<string, string>, message: string, nested: boolean): string {
   if (Object.hasOwn(catalog, message)) return catalog[message] as string
   for (const { key, names, regex } of PATTERNS) {
     const match = regex.exec(message)
     if (!match) continue
     const params: Record<string, string> = {}
     names.forEach((name, index) => {
-      params[name] = match[index + 1] as string
+      const value = match[index + 1] as string
+      params[name] = nested && name === NESTED_MESSAGE ? localizeIn(catalog, value, false) : value
     })
     return interpolate(catalog[key] as string, params)
   }
   return message
+}
+
+/** Message du serveur dans la langue demandée ; le français est rendu tel quel. */
+export function localizeMessage(message: string, lang: Lang): string {
+  if (lang === 'fr') return message
+  return localizeIn(serverCatalog[lang], message, true)
 }
 
 /** Libellé du rapport CSV dans la langue demandée. */

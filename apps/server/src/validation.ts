@@ -13,6 +13,13 @@ export const LIMITS = {
 
 const UUID_PATTERN = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 const UPLOADED_FILE = new RegExp(`^${UUID_PATTERN}\\.(png|jpg|webp|gif)$`)
+const UUID = new RegExp(`^${UUID_PATTERN}$`, 'i')
+
+/** Vrai si `value` a la forme d'un UUID. Un identifiant d'une autre forme ne peut désigner aucune ligne :
+ * les opérations le traitent comme inconnu, sans interroger la base (qui lèverait sur une colonne `uuid`). */
+export function isUuid(value: unknown): value is string {
+  return typeof value === 'string' && UUID.test(value)
+}
 
 /** Vrai si `value` est le chemin d'une image envoyée par `POST /api/media` dans ce workspace. Aucune
  * adresse externe : le téléphone d'un joueur ne doit jamais contacter un site tiers pendant une

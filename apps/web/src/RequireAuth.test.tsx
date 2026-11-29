@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const mockSession = vi.fn()
@@ -112,5 +112,61 @@ describe('RequireAuth et hôte invité de la démonstration', () => {
       </RequireAuth>,
     )
     expect(screen.getByText('Éditeur')).toBeInTheDocument()
+  })
+})
+
+function LoginProbe() {
+  const { pathname, search } = useLocation()
+  return <p data-testid="login">{pathname + search}</p>
+}
+
+describe('RequireAuth sans session et demande OAuth', () => {
+  const anonymous = () => ({ ...session(false), user: null })
+
+  function renderAt(entry: string) {
+    return render(
+      <MemoryRouter initialEntries={[entry]}>
+        <Routes>
+          <Route
+            path="/oauth/consent"
+            element={
+              <RequireAuth>
+                <p>Consentement</p>
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/protege"
+            element={
+              <RequireAuth>
+                <p>Protégé</p>
+              </RequireAuth>
+            }
+          />
+          <Route path="/login" element={<LoginProbe />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it('garde la requête signée dans la redirection vers /login', () => {
+    mockSession.mockReturnValue(anonymous())
+    renderAt('/oauth/consent?client_id=https%3A%2F%2Fa.example%2Fc.json&sig=abc')
+    expect(screen.getByTestId('login')).toHaveTextContent('/login?client_id=https%3A%2F%2Fa.example%2Fc.json&sig=abc')
+  })
+
+  it('redirige vers /login tel quel sans requête OAuth', () => {
+    mockSession.mockReturnValue(anonymous())
+    renderAt('/protege?x=1')
+    expect(screen.getByTestId('login').textContent).toBe('/login')
+  })
+
+  it('envoie un invité resté connecté vers /login avec la requête signée, pas vers /demo', () => {
+    mockSession.mockReturnValue({
+      ...session(false),
+      user: { id: 'g1', email: 'temp-g1@invite.invalid', isAnonymous: true },
+    })
+    renderAt('/oauth/consent?client_id=https%3A%2F%2Fa.example%2Fc.json&sig=abc')
+    expect(screen.getByTestId('login')).toHaveTextContent('/login?client_id=https%3A%2F%2Fa.example%2Fc.json&sig=abc')
   })
 })

@@ -6,10 +6,17 @@ import type { LegalInfo } from '../api/legal'
 
 const mockSignUp = vi.fn()
 const mockRefresh = vi.fn()
+const mockFetchSession = vi.fn()
+let sessionUser: { id: string } | null = null
 vi.mock('../api/auth', () => ({
   signUp: (...args: unknown[]) => mockSignUp(...args),
-  useSession: () => ({ refresh: mockRefresh }),
+  fetchSession: () => mockFetchSession(),
+  useSession: () => ({ refresh: mockRefresh, user: sessionUser, loading: false }),
 }))
+
+const OAUTH_SEARCH = '?client_id=https%3A%2F%2Fclaude.example%2Fc.json&response_type=code&sig=abc'
+const mockAssign = vi.fn()
+const realLocation = window.location
 
 const mockFetchLegal = vi.fn<() => Promise<LegalInfo>>()
 vi.mock('../api/legal', async () => {
@@ -31,12 +38,16 @@ const LEGAL: LegalInfo = {
   privacyUrl: 'https://pengou.fr/politique-de-confidentialite/',
 }
 
-function renderSignup(path = '/signup') {
-  return render(
+function signupTree(path = '/signup') {
+  return (
     <MemoryRouter initialEntries={[path]}>
       <Signup />
-    </MemoryRouter>,
+    </MemoryRouter>
   )
+}
+
+function renderSignup(path = '/signup') {
+  return render(signupTree(path))
 }
 
 function fillValidFields() {
@@ -52,10 +63,14 @@ function submit() {
 beforeEach(() => {
   mockSignUp.mockResolvedValue({ id: 'u1', email: 'ada@example.com' })
   mockRefresh.mockResolvedValue(undefined)
+  mockFetchSession.mockResolvedValue({ user: { id: 'u1' }, termsAcceptanceRequired: false })
+  sessionUser = null
+  Object.defineProperty(window, 'location', { configurable: true, value: { ...realLocation, assign: mockAssign } })
 })
 
 afterEach(() => {
   cleanup()
+  Object.defineProperty(window, 'location', { configurable: true, value: realLocation })
   vi.clearAllMocks()
 })
 
@@ -275,5 +290,56 @@ describe('Signup, champ mot de passe', () => {
       '8 caractères minimum. Mot de passe trop court : 8 caractères minimum, 5 saisis.',
     )
     expect(mockSignUp).not.toHaveBeenCalled()
+  })
+})
+
+describe('Signup avec une demande OAuth signée', () => {
+  beforeEach(() => mockFetchLegal.mockResolvedValue({ termsVersion: null, termsUrl: null, privacyUrl: null }))
+
+  async function fillAndSubmit() {
+    await waitFor(() => expect(screen.getByRole('button', { name: "S'inscrire" })).toBeEnabled())
+    fillValidFields()
+    submit()
+  }
+
+  it("reprend l'autorisation après l'inscription et garde la requête sur le lien de connexion", async () => {
+    renderSignup(`/signup${OAUTH_SEARCH}`)
+    expect(screen.getByRole('link', { name: 'Se connecter' })).toHaveAttribute('href', `/login${OAUTH_SEARCH}`)
+    await fillAndSubmit()
+    await waitFor(() => expect(mockAssign).toHaveBeenCalledWith(`/api/auth/oauth2/authorize${OAUTH_SEARCH}`))
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
+  it("ne reprend rien quand l'inscription n'ouvre pas de session (confirmation d'e-mail)", async () => {
+    mockFetchSession.mockResolvedValue(null)
+    renderSignup(`/signup${OAUTH_SEARCH}`)
+    await fillAndSubmit()
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/?premier-quiz=1', { replace: true }))
+    expect(mockAssign).not.toHaveBeenCalled()
+  })
+
+  it("reprend l'autorisation même si la vérification de session échoue après l'inscription", async () => {
+    mockFetchSession.mockRejectedValue(new Error('réseau'))
+    renderSignup(`/signup${OAUTH_SEARCH}`)
+    await fillAndSubmit()
+    await waitFor(() => expect(mockAssign).toHaveBeenCalledWith(`/api/auth/oauth2/authorize${OAUTH_SEARCH}`))
+    expect(screen.queryByText(/Inscription impossible/)).not.toBeInTheDocument()
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
+  it("ne navigue qu'une fois quand la session apparaît après l'inscription", async () => {
+    const view = renderSignup(`/signup${OAUTH_SEARCH}`)
+    await fillAndSubmit()
+    await waitFor(() => expect(mockAssign).toHaveBeenCalledTimes(1))
+    sessionUser = { id: 'u1' }
+    view.rerender(signupTree(`/signup${OAUTH_SEARCH}`))
+    await Promise.resolve()
+    expect(mockAssign).toHaveBeenCalledTimes(1)
+  })
+
+  it("reprend l'autorisation quand une session existe déjà", async () => {
+    sessionUser = { id: 'u1' }
+    renderSignup(`/signup${OAUTH_SEARCH}`)
+    await waitFor(() => expect(mockAssign).toHaveBeenCalledWith(`/api/auth/oauth2/authorize${OAUTH_SEARCH}`))
   })
 })

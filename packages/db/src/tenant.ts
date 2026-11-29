@@ -2,6 +2,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import { hasPermission, type AppConfig, type Role } from '@splootlabs/shared'
 import type { Db } from './client.js'
 import { schema } from './index.js'
+import { revokeLeftoverCredentials } from './repos/credentials.js'
 
 /**
  * Contexte d'accès aux données d'une requête.
@@ -61,11 +62,20 @@ export async function ensureDefaultTenant(db: Db): Promise<string> {
   return row.id
 }
 
+/**
+ * Crée l'appartenance si elle n'existe pas. Quand elle est réellement créée, les identifiants restés à
+ * l'utilisateur pour cet espace (retrait antérieur dont la révocation aurait échoué) sont supprimés dans
+ * la même transaction ; une appartenance déjà présente ne touche à rien.
+ */
 export async function ensureMembership(db: Db, userId: string, tenantId: string, role: Role = 'owner'): Promise<void> {
-  await db
-    .insert(schema.membership)
-    .values({ userId, tenantId, role })
-    .onConflictDoNothing({ target: [schema.membership.userId, schema.membership.tenantId] })
+  await db.transaction(async (tx) => {
+    const created = await tx
+      .insert(schema.membership)
+      .values({ userId, tenantId, role })
+      .onConflictDoNothing({ target: [schema.membership.userId, schema.membership.tenantId] })
+      .returning({ id: schema.membership.id })
+    if (created.length > 0) await revokeLeftoverCredentials(tx, userId, tenantId)
+  })
 }
 
 /**

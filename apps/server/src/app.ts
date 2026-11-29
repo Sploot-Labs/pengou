@@ -1,8 +1,8 @@
-import Fastify, { type FastifyInstance } from 'fastify'
+import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify'
 import helmet from '@fastify/helmet'
 import rateLimit from '@fastify/rate-limit'
 import { collectDefaultMetrics, Registry } from 'prom-client'
-import type { AppConfig } from '@splootlabs/shared'
+import type { AppConfig, Scope } from '@splootlabs/shared'
 import { registerOriginGuard } from './origin-guard.js'
 import { compileTrust, createForwardedForWarner } from './client-ip.js'
 import { SanitizedLogController, serializeRequest } from './request-log.js'
@@ -14,6 +14,8 @@ declare module 'fastify' {
     spaAsset?: boolean
     /** Route protégée ouverte à un hôte invité (partie de démonstration), voir requireUser. */
     guestAllowed?: boolean
+    /** Permissions exigées d'une clé ou d'un jeton. Absent : route fermée aux identifiants. Tableau vide : ouverte à tout identifiant valide. */
+    scopes?: readonly Scope[]
   }
 }
 
@@ -23,6 +25,22 @@ export type ServerDeps = {
   dbPing?: () => Promise<boolean>
   /** Destination des journaux (tests) : active le logger même en NODE_ENV=test. */
   logStream?: { write(line: string): void }
+}
+
+/** Corps de toute réponse d'erreur de statut 500 ou plus. */
+export const INTERNAL_ERROR_MESSAGE = 'Une erreur interne est survenue.'
+
+/**
+ * Statut que le gestionnaire d'erreur par défaut de Fastify donnerait (`setErrorHeaders` et
+ * `setErrorStatusCode` de fastify/lib) : celui de l'erreur s'il est entre 400 et 599, sinon celui
+ * déjà posé sur la réponse s'il l'est aussi, sinon 500.
+ */
+function errorStatus(error: unknown, reply: FastifyReply): number {
+  const carried = error as { statusCode?: unknown; status?: unknown } | null
+  for (const candidate of [carried?.statusCode, carried?.status]) {
+    if (typeof candidate === 'number' && candidate >= 400 && candidate <= 599) return candidate
+  }
+  return reply.statusCode >= 400 && reply.statusCode <= 599 ? reply.statusCode : 500
 }
 
 // Observabilité (P1-10) : métriques process/Node (CPU, heap, event-loop lag, GC…) exposées au
@@ -67,10 +85,28 @@ export async function buildServer(config: AppConfig, deps: ServerDeps = {}): Pro
     : config.nodeEnv !== 'test'
       ? loggerOptions
       : false
+  const logController = new SanitizedLogController()
   const app = Fastify({
     logger,
-    logController: new SanitizedLogController(),
+    logController,
     trustProxy: config.trustedProxies.length ? config.trustedProxies : false,
+  })
+
+  // Posé avant toute route et toute portée, qui l'héritent. Une erreur inattendue (panne de base,
+  // bogue) sortait avec son message, qui pour Drizzle cite la requête SQL et ses paramètres : à 500 et
+  // au-delà, la réponse ne dit plus rien de la cause, le journal la garde en entier.
+  app.setErrorHandler((error, request, reply) => {
+    const status = errorStatus(error, reply)
+    // En dessous de 500 (validation, corps JSON vide ou mal formé, limite de débit, refus d'un
+    // plugin) : l'erreur relancée passe au gestionnaire parent, celui de Fastify, qui la rend telle
+    // qu'avant.
+    if (status < 500) throw error
+    const headers = (error as { headers?: Record<string, string> } | null)?.headers
+    if (headers !== undefined) reply.headers(headers)
+    reply.code(status)
+    // La ligne que Fastify écrivait : niveau erreur, avec la requête, la réponse et l'erreur.
+    logController.defaultErrorLog(error as Error, request, reply)
+    reply.send({ error: INTERNAL_ERROR_MESSAGE })
   })
 
   if (config.nodeEnv === 'production' && config.trustedProxies.length === 0) {

@@ -1,7 +1,7 @@
 import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import { eq } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
-import { startTestDb, runMigrations, schema, tenantScope, createQuiz, getQuiz } from '@splootlabs/db'
+import { startTestDb, runMigrations, schema, tenantScope, createQuiz, createGameSession, getQuiz } from '@splootlabs/db'
 import { createAuth } from '@splootlabs/auth'
 import { loadConfig } from '@splootlabs/shared'
 import { buildServer } from './app.js'
@@ -202,6 +202,36 @@ describe('routes CRUD /api/quizzes (protégées, scopées)', () => {
     await app.close()
   })
 
+  it("DELETE d'un quiz déjà joué → 409 quiz_has_sessions, sans détail SQL, et le quiz reste", async () => {
+    const app = await buildApp()
+    const cookie = await signUp(app, 'editeur-joue@example.com')
+    const create = await app.inject({
+      method: 'POST',
+      url: '/api/quizzes',
+      payload: { title: 'Quiz joué' },
+      headers: { 'content-type': 'application/json', cookie },
+    })
+    const created = create.json() as { id: string; tenantId: string; ownerId: string }
+    await createGameSession(tenantScope(ctx.db, created.tenantId), {
+      quizId: created.id,
+      hostId: created.ownerId,
+      pin: '747474',
+    })
+
+    const del = await app.inject({ method: 'DELETE', url: `/api/quizzes/${created.id}`, headers: { cookie } })
+    expect(del.statusCode).toBe(409)
+    expect(del.json()).toEqual({
+      error: 'Ce quiz a déjà été joué : ses rapports de partie en dépendent. Archivez-le plutôt que de le supprimer.',
+      code: 'quiz_has_sessions',
+    })
+    expect(del.body).not.toMatch(/delete from|params/i)
+
+    const still = await app.inject({ method: 'GET', url: `/api/quizzes/${created.id}`, headers: { cookie } })
+    expect(still.statusCode).toBe(200)
+
+    await app.close()
+  })
+
   it('GET /:id inexistant → 404', async () => {
     const app = await buildApp()
     const cookie = await signUp(app, 'editeur5@example.com')
@@ -211,6 +241,29 @@ describe('routes CRUD /api/quizzes (protégées, scopées)', () => {
       headers: { cookie },
     })
     expect(res.statusCode).toBe(404)
+    await app.close()
+  })
+
+  it('identifiant mal formé → 404, comme un identifiant inconnu, sans erreur interne', async () => {
+    const app = await buildApp()
+    const cookie = await signUp(app, 'editeur-mal-forme@example.com')
+    for (const [method, url] of [
+      ['GET', '/api/quizzes/pas-un-uuid'],
+      ['PATCH', '/api/quizzes/pas-un-uuid'],
+      ['DELETE', '/api/quizzes/pas-un-uuid'],
+      ['POST', '/api/quizzes/pas-un-uuid/archive'],
+      ['GET', '/api/quizzes/pas-un-uuid/questions'],
+    ] as const) {
+      const withBody = method === 'PATCH' || method === 'POST'
+      const res = await app.inject({
+        method,
+        url,
+        headers: withBody ? { cookie, 'content-type': 'application/json' } : { cookie },
+        ...(withBody ? { payload: {} } : {}),
+      })
+      expect(res.statusCode, `${method} ${url}`).toBe(404)
+      expect(res.json()).toEqual({ error: 'Quiz introuvable.' })
+    }
     await app.close()
   })
 

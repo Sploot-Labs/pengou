@@ -29,6 +29,44 @@ describe('localizeMessage', () => {
     )
   })
 
+  it('traduit le message porté par un marqueur {message}, sur un seul niveau', () => {
+    expect(localizeMessage("Question 3 : L'énoncé (prompt) est requis.", 'en')).toBe(
+      'Question 3: The question text (prompt) is required.',
+    )
+    expect(localizeMessage("Question 3 : L'énoncé (prompt) est requis.", 'es')).toBe(
+      'Pregunta 3: El enunciado (prompt) es obligatorio.',
+    )
+    // Le message porté peut être lui-même variable.
+    expect(localizeMessage('Question 12 : Le titre est trop long (200 caractères max).', 'en')).toBe(
+      'Question 12: The title is too long (200 characters max).',
+    )
+    // Un message porté inconnu reste tel quel. Un seul niveau : le message porté par le message porté reste en français.
+    expect(localizeMessage('Question 1 : message absent du catalogue', 'en')).toBe(
+      'Question 1: message absent du catalogue',
+    )
+    expect(localizeMessage('Question 1 : Question 2 : Quiz introuvable.', 'en')).toBe(
+      'Question 1: Question 2: Quiz introuvable.',
+    )
+  })
+
+  it("ne traduit pas la valeur d'un autre marqueur, même si elle égale une clé du catalogue", () => {
+    expect(localizeMessage('session introuvable : Quiz introuvable.', 'en')).toBe('game not found: Quiz introuvable.')
+  })
+
+  it("traduit les messages de l'accès par clé API et par MCP", () => {
+    expect(localizeMessage('Clé API invalide, expirée ou révoquée.', 'en')).toBe('Invalid, expired or revoked API key.')
+    expect(localizeMessage('Vous avez atteint la limite de 10 clés actives dans cet espace.', 'es')).toBe(
+      'Has alcanzado el límite de 10 claves activas en este espacio de trabajo.',
+    )
+    expect(
+      localizeMessage(
+        "Cet espace a atteint le nombre maximal de quiz (1000). Supprimez des quiz pour en créer d'autres.",
+        'en',
+      ),
+    ).toBe('This workspace has reached the maximum number of quizzes (1000). Delete some quizzes to create new ones.')
+    expect(localizeMessage('Une erreur interne est survenue.', 'es')).toBe('Se ha producido un error interno.')
+  })
+
   it('laisse un message inconnu inchangé, sans lire le prototype', () => {
     expect(localizeMessage('message absent du catalogue', 'en')).toBe('message absent du catalogue')
     expect(localizeMessage('constructor', 'es')).toBe('constructor')

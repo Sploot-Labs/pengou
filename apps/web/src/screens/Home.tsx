@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { signOut, useSession } from '../api/auth'
+import { useAuthFeatures } from '../api/features'
 import { ApiError } from '../api/client'
 import { archiveQuiz, createExampleQuiz, createQuiz, listQuizzes, restoreQuiz, type QuizListItem } from '../api/quizzes'
 import { listSessions, type SessionStatus, type SessionSummary } from '../api/sessions'
@@ -103,6 +104,7 @@ export function Home() {
   useT()
   const navigate = useNavigate()
   const { refresh: refreshSession } = useSession()
+  const { apiKeysEnabled, mcpEnabled } = useAuthFeatures()
   const [signingOut, setSigningOut] = useState(false)
   // Task 7: "Lancer" on a quiz card reuses the SAME shared socket as
   // `HostEditor`/`HostLive` (see `HostRealtimeLayout` in `routes.tsx`) via this hook, instead of
@@ -322,6 +324,11 @@ export function Home() {
           actions={
             <>
               <WorkspaceSwitcher />
+              {(apiKeysEnabled || mcpEnabled) && (
+                <Link className="ab-button ab-button--ghost" to="/access">
+                  {t('Accès API et IA')}
+                </Link>
+              )}
               <Button variant="ghost" type="button" disabled={signingOut} onClick={() => void handleSignOut()}>
                 {signingOut ? t('Déconnexion…') : t('Se déconnecter')}
               </Button>

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { normalizeSignupSource } from '@splootlabs/shared/signup-source'
-import { signUp, useSession } from '../api/auth'
+import { fetchSession, signUp, useSession } from '../api/auth'
 import { ApiError } from '../api/client'
+import { hasOAuthQuery, oauthResumeUrl } from '../api/oauth'
 import { fetchLegal, isLegalActive, type ActiveLegalInfo } from '../api/legal'
 import { LanguageSelect } from '../i18n/LanguageSelect'
 import { useT } from '../i18n/useT'
@@ -30,11 +31,14 @@ const MIN_PASSWORD_LENGTH = 8
 export function Signup() {
   const { t } = useT()
   const navigate = useNavigate()
-  const { refresh } = useSession()
+  const location = useLocation()
+  const { refresh, user, loading } = useSession()
   const [searchParams] = useSearchParams()
   const returnTo = safeNextPath(searchParams.get('next'))
   // Provenance posée par le site vitrine (`?from=<slug>`) : envoyée avec l'inscription, sans cookie.
   const from = normalizeSignupSource(searchParams.get('from'))
+  // Demande d'autorisation OAuth signée (assistant IA) : l'inscription la reprend au lieu d'aller à `/`.
+  const oauthSearch = hasOAuthQuery(location.search) ? location.search : null
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [emailChecked, setEmailChecked] = useState('')
@@ -53,10 +57,26 @@ export function Signup() {
   const ageRef = useRef<HTMLInputElement>(null)
   const termsRef = useRef<HTMLInputElement>(null)
   const formErrorRef = useRef<HTMLParagraphElement>(null)
+  // La reprise de l'autorisation est une navigation complète : elle ne part qu'une fois, que ce soit
+  // le gestionnaire du formulaire ou l'effet de session qui la déclenche en premier.
+  const resumedRef = useRef(false)
+
+  const resumeAuthorization = useCallback((search: string) => {
+    if (resumedRef.current) return
+    resumedRef.current = true
+    window.location.assign(oauthResumeUrl(search))
+  }, [])
 
   useEffect(() => {
     if (formError) formErrorRef.current?.focus()
   }, [formError])
+
+  // Session déjà ouverte : on reprend directement l'autorisation.
+  useEffect(() => {
+    if (oauthSearch && !loading && user && user.isAnonymous !== true) {
+      resumeAuthorization(oauthSearch)
+    }
+  }, [oauthSearch, loading, user, resumeAuthorization])
 
   // Les CGU dépendent de l'instance : sans version configurée, le formulaire reste sans case.
   // Tant que la configuration n'est pas connue, l'envoi est bloqué (le serveur refuserait de
@@ -100,6 +120,14 @@ export function Signup() {
     return next
   }
 
+  async function hasSessionAfterSignup(): Promise<boolean> {
+    try {
+      return (await fetchSession()) !== null
+    } catch {
+      return true
+    }
+  }
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     setFormError(null)
@@ -139,6 +167,14 @@ export function Signup() {
       // Same reasoning as Login: refresh the shared context before
       // navigating so <RequireAuth> on `/` sees the new session immediately.
       await refresh()
+      // Avec confirmation d'adresse e-mail exigée, aucune session n'existe encore : on ne reprend
+      // l'autorisation que si l'inscription a ouvert une session (l'écran de consentement signale le reste).
+      // Le compte existe déjà : un échec de cette vérification ne doit pas passer pour un échec de
+      // l'inscription. Dans le doute on reprend, le fournisseur renvoie vers la connexion sans session.
+      if (oauthSearch && (await hasSessionAfterSignup())) {
+        resumeAuthorization(oauthSearch)
+        return
+      }
       // Sans destination imposée (invitation), l'accueil ouvre un quiz d'exemple à modifier.
       navigate(returnTo ?? '/?premier-quiz=1', { replace: true })
     } catch (err) {
@@ -326,7 +362,8 @@ export function Signup() {
         </Button>
 
         <p className="join-reassure">
-          {t('Déjà un compte ?')} <Link to={`/login${nextQuery(returnTo, from)}`}>{t('Se connecter')}</Link>
+          {t('Déjà un compte ?')}{' '}
+          <Link to={`/login${oauthSearch ?? nextQuery(returnTo, from)}`}>{t('Se connecter')}</Link>
         </p>
       </form>
       <LanguageSelect className="join-lang" />

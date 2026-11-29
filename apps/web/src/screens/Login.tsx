@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { signIn, useSession } from '../api/auth'
 import { useAuthFeatures } from '../api/features'
 import { ApiError } from '../api/client'
 import { LanguageSelect } from '../i18n/LanguageSelect'
 import { useT } from '../i18n/useT'
+import { hasOAuthQuery, oauthResumeUrl } from '../api/oauth'
 import { normalizeSignupSource } from '@splootlabs/shared/signup-source'
 import { safeNextPath, nextQuery } from '../nextPath'
 import { Button, Logo } from '../ui'
@@ -22,11 +23,13 @@ export function Login() {
   const location = useLocation()
   const { mailEnabled } = useAuthFeatures()
   const passwordReset = (location.state as { passwordReset?: boolean } | null)?.passwordReset === true
-  const { refresh } = useSession()
+  const { refresh, user, loading } = useSession()
   const [searchParams] = useSearchParams()
   const returnTo = safeNextPath(searchParams.get('next'))
   // Provenance d'inscription (voir Signup) : conservée sur le lien « Créer un compte ».
   const from = normalizeSignupSource(searchParams.get('from'))
+  // Demande d'autorisation OAuth signée (assistant IA) : la connexion la reprend au lieu d'aller à `/`.
+  const oauthSearch = hasOAuthQuery(location.search) ? location.search : null
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState<FieldErrors>({})
@@ -36,6 +39,15 @@ export function Login() {
   const emailRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
   const formErrorRef = useRef<HTMLParagraphElement>(null)
+  // La reprise de l'autorisation est une navigation complète : elle ne part qu'une fois, que ce soit
+  // le gestionnaire du formulaire ou l'effet de session qui la déclenche en premier.
+  const resumedRef = useRef(false)
+
+  const resumeAuthorization = useCallback((search: string) => {
+    if (resumedRef.current) return
+    resumedRef.current = true
+    window.location.assign(oauthResumeUrl(search))
+  }, [])
 
   // WCAG 2.4.3 / 3.3.1: when the server rejects the submission, move focus to
   // the error summary so keyboard/screen-reader users land on it directly
@@ -43,6 +55,13 @@ export function Login() {
   useEffect(() => {
     if (formError) formErrorRef.current?.focus()
   }, [formError])
+
+  // Session déjà ouverte : inutile de se reconnecter, on reprend directement l'autorisation.
+  useEffect(() => {
+    if (oauthSearch && !loading && user && user.isAnonymous !== true) {
+      resumeAuthorization(oauthSearch)
+    }
+  }, [oauthSearch, loading, user, resumeAuthorization])
 
   function validate(): FieldErrors {
     const next: FieldErrors = {}
@@ -80,6 +99,11 @@ export function Login() {
       // still see the pre-login (logged-out) state and bounce straight
       // back to /login.
       await refresh()
+      if (oauthSearch) {
+        // Navigation complète : le fournisseur OAuth est servi par le serveur, pas par le routeur.
+        resumeAuthorization(oauthSearch)
+        return
+      }
       navigate(returnTo ?? '/', { replace: true })
     } catch (err) {
       setPending(false)
@@ -164,7 +188,8 @@ export function Login() {
         </Button>
 
         <p className="join-reassure">
-          {t('Pas encore de compte ?')} <Link to={`/signup${nextQuery(returnTo, from)}`}>{t('Créer un compte')}</Link>
+          {t('Pas encore de compte ?')}{' '}
+          <Link to={`/signup${oauthSearch ?? nextQuery(returnTo, from)}`}>{t('Créer un compte')}</Link>
         </p>
       </form>
       <LanguageSelect className="join-lang" />

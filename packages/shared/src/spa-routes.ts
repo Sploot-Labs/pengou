@@ -17,11 +17,14 @@ export const SPA_ROUTES = [
   '/host/:sessionId',
   '/sessions/:sessionId',
   '/workspace',
+  '/access',
+  '/oauth/consent',
   '/invitations/:token',
   '/join',
   '/play',
   '/screen/:sessionId',
   '/credits',
+  '/docs/api',
 ] as const
 
 const COMPILED = SPA_ROUTES.map((route) => route.toLowerCase().split('/').filter(Boolean))

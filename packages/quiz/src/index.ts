@@ -1,5 +1,11 @@
 export type { QuestionType, QuestionTypeDef, ScoreOpts } from './types.js'
-export { questionTypes, validateQuestionPayload, isScoredType } from './registry.js'
+export {
+  questionTypes,
+  questionPayloadSchemas,
+  questionPayloadExamples,
+  validateQuestionPayload,
+  isScoredType,
+} from './registry.js'
 export type { PollPayload, PollAnswer, PollTally } from './poll.js'
 export { pollAnswerError, tallyPoll, pollPercent, poll } from './poll.js'
 export { speedBonus } from './scoring.js'
