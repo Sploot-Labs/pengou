@@ -3174,6 +3174,11 @@ fieldset.host-field > legend {
   gap: var(--space-2);
 }
 
+/* Bouton « Voir tout l'historique » : détaché de la dernière partie de la liste. */
+.home-list__more {
+  margin-top: var(--space-3);
+}
+
 .home-list__item {
   display: flex;
   align-items: center;

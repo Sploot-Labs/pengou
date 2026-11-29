@@ -609,7 +609,12 @@ export function Home() {
                     <>
                       <ul className="home-list">{visibleHistory.map(renderRow)}</ul>
                       {hiddenHistoryCount > 0 && (
-                        <Button variant="ghost" type="button" onClick={() => setShowAllHistory(true)}>
+                        <Button
+                          variant="ghost"
+                          type="button"
+                          className="home-list__more"
+                          onClick={() => setShowAllHistory(true)}
+                        >
                           {t("Voir tout l'historique ({n})", { n: historySessions.length })}
                         </Button>
                       )}
