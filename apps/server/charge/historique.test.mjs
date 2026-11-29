@@ -99,6 +99,11 @@ describe('ligneHistorique', () => {
     expect(l.cpuAppMaxPct).toBeNull()
     expect(l.criteresEchoues).toEqual([])
   })
+
+  it('la clé des questions de la salle se distingue du palier du même effectif', () => {
+    const qna = { ...resumeReussi, parametres: { ...resumeReussi.parametres, questions: 1, qna: true } }
+    expect(ligneHistorique(qna, contexte('c1'), 1, true).cle).toBe('1x800@25:qna')
+  })
 })
 
 describe('comparer', () => {

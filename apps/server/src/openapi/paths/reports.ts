@@ -36,6 +36,7 @@ const REPORT_EXAMPLE = {
       avgTimeMs: 4350,
       wordcloud: null,
       poll: null,
+      qna: null,
     },
     {
       questionId: EXAMPLE_IDS.otherQuestion,
@@ -46,6 +47,7 @@ const REPORT_EXAMPLE = {
       correctCount: null,
       avgTimeMs: null,
       wordcloud: null,
+      qna: null,
       poll: {
         voters: 2,
         multiple: false,
@@ -138,7 +140,7 @@ export function reportPaths(): Paths {
         summary: "Lire le rapport d'une partie",
         description: text(
           'Rend le rapport complet de la partie : la partie, les statistiques de chaque question du quiz et le classement des joueurs.',
-          "Les nuages de mots et les sondages n'ont pas de bonne réponse : leurs statistiques sont dans `wordcloud` et `poll`, et ils ne comptent pas dans les réponses des joueurs.",
+          "Les nuages de mots, les sondages et les questions de la salle n'ont pas de bonne réponse : leurs statistiques sont dans `wordcloud`, `poll` et `qna`, et ils ne comptent pas dans les réponses des joueurs.",
         ),
         parameters: [sessionId],
         responses: {
@@ -155,7 +157,7 @@ export function reportPaths(): Paths {
         scopes: ['reports:read'],
         summary: 'Exporter le rapport en CSV',
         description: text(
-          "Rend le rapport de la partie dans un fichier CSV : les scores des joueurs, puis les statistiques par question, puis une section par nuage de mots et par sondage. Le séparateur est la virgule. Les titres des sections et des colonnes sont en français par défaut, en anglais ou en espagnol avec le paramètre `lang` ou l'en-tête `Accept-Language` ; le contenu saisi par l'hôte et les joueurs n'est jamais traduit.",
+          "Rend le rapport de la partie dans un fichier CSV : les scores des joueurs, puis les statistiques par question, puis une section par nuage de mots, par sondage et par étape de questions de la salle. Le séparateur est la virgule. Les titres des sections et des colonnes sont en français par défaut, en anglais ou en espagnol avec le paramètre `lang` ou l'en-tête `Accept-Language` ; le contenu saisi par l'hôte et les joueurs n'est jamais traduit.",
           "Le fichier est en UTF-8 et commence par une marque d'ordre des octets, pour que les tableurs en lisent bien les accents.",
         ),
         parameters: [

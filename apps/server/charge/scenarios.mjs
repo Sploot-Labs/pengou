@@ -25,4 +25,7 @@ export const SCENARIOS = {
     etab(2),
     { libelle: 'rafale', joueurs: 800, parties: 1, cadence: 250, essais: 1 },
   ],
+  // Questions de la salle : saisie simultanée, puis liste de 40 propositions de 200 caractères envoyée
+  // à 640 joueurs, qui votent chacun pour trois d'entre elles.
+  qna: [{ libelle: 'qna640', joueurs: 640, parties: 1, cadence: 25, essais: 2, qna: true }],
 }

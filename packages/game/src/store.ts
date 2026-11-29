@@ -1,4 +1,4 @@
-import type { GameSession, SubmittedAnswer } from './state.js'
+import type { GameSession, QnaState, SubmittedAnswer } from './state.js'
 
 export interface SessionStore {
   get(id: string): Promise<GameSession | undefined>
@@ -8,6 +8,9 @@ export interface SessionStore {
   /** Insère une copie de `submitted` dans `answers[round][playerId]` de la session en cache, sans
    * copier la session. Rejette si la session n'est pas en cache (appeler `peek` ou `get` avant). */
   recordAnswer(id: string, round: number, playerId: string, submitted: SubmittedAnswer): Promise<void>
+  /** Applique `mutate` à l'étape de la session en cache, sans copie (chemin chaud des envois et des
+   * votes), de façon synchrone avant tout `await`. Rejette si la session n'est pas en cache ou n'a pas d'étape. */
+  mutateQna(id: string, mutate: (qna: QnaState) => void): Promise<void>
   /** Sessions actives uniquement (voir décision "ended" ci-dessous). */
   getByPin(pin: string): Promise<GameSession | undefined>
   save(s: GameSession): Promise<void>
@@ -46,6 +49,12 @@ export class MemorySessionStore implements SessionStore {
     const forRound = session.answers[round] ?? {}
     forRound[playerId] = structuredClone(submitted)
     session.answers[round] = forRound
+  }
+
+  async mutateQna(id: string, mutate: (qna: QnaState) => void): Promise<void> {
+    const qna = this.byId.get(id)?.qna
+    if (!qna) throw new Error(`mutateQna: session ${id} absente du cache ou sans étape`)
+    mutate(qna)
   }
 
   async getByPin(pin: string): Promise<GameSession | undefined> {

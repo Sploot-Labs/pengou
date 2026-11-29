@@ -11,6 +11,7 @@ import {
   setPlayerScore,
   setWordcloudRemoved,
 } from './session.js'
+import { saveQnaResult } from './qna.js'
 import { listSessions, getSessionReport } from './reports.js'
 
 let ctx: Awaited<ReturnType<typeof startTestDb>>
@@ -533,5 +534,85 @@ describe('getSessionReport avec un sondage', () => {
       ],
     })
     expect(empty.answerCount).toBe(0)
+  })
+})
+
+describe('getSessionReport avec des questions de la salle', () => {
+  let scopeQ: ReturnType<typeof tenantScope>
+  let sessionQ: string
+  let qMcq: string, qQna: string, qQnaEmpty: string
+
+  beforeAll(async () => {
+    const [t] = await ctx.db.insert(schema.tenant).values({ name: 'Q' }).returning()
+    const [u] = await ctx.db
+      .insert(schema.user)
+      .values({ id: crypto.randomUUID(), email: 'host@q.fr', name: 'Host Q', emailVerified: false })
+      .returning()
+    scopeQ = tenantScope(ctx.db, t.id)
+    const quiz = await createQuiz(scopeQ, { ownerId: u.id, title: 'Quiz Q' })
+    const insert = async (orderIndex: number, type: 'mcq' | 'qna', prompt: string, payload: unknown) => {
+      const [row] = await ctx.db
+        .insert(schema.question)
+        .values({ quizId: quiz.id, tenantId: t.id, type, prompt, timeLimit: 20, orderIndex, payload })
+        .returning()
+      return row.id
+    }
+    qMcq = await insert(0, 'mcq', 'QCM', {
+      options: [
+        { label: 'A', correct: true },
+        { label: 'B', correct: false },
+      ],
+    })
+    qQna = await insert(1, 'qna', 'Vos questions ?', { moderation: 'direct', anonymous: false, voteTimeLimit: 60 })
+    qQnaEmpty = await insert(2, 'qna', 'Étape passée', { moderation: 'direct', anonymous: false, voteTimeLimit: 60 })
+
+    const s = await createGameSession(scopeQ, { quizId: quiz.id, hostId: u.id, pin: '500001' })
+    sessionQ = s!.id
+    const pa = (await addSessionPlayer(ctx.db, sessionQ, { nickname: 'A', joinToken: 'tok-qa' })).id
+    await recordAnswer(ctx.db, {
+      sessionId: sessionQ,
+      questionId: qMcq,
+      playerId: pa,
+      answer: { choice: 0 },
+      timeMs: 2000,
+      isCorrect: true,
+      points: 900,
+    })
+    await saveQnaResult(ctx.db, {
+      sessionId: sessionQ,
+      tenantId: t.id,
+      questionId: qQna,
+      received: 3,
+      voters: 2,
+      anonymous: false,
+      items: [
+        { rank: 1, text: 'Pourquoi ?', votes: 2, nickname: 'A' },
+        { rank: 2, text: 'Quand ?', votes: 1, nickname: null },
+      ],
+    })
+    await setSessionStatus(ctx.db, sessionQ, 'ended')
+  }, 60_000)
+
+  it("renvoie le classement et sort l'étape des statistiques", async () => {
+    const report = await getSessionReport(scopeQ, sessionQ)
+    const q = report!.questions.find((x) => x.questionId === qQna)!
+    expect(q).toMatchObject({ correctCount: null, avgTimeMs: null, wordcloud: null, poll: null })
+    expect(q.qna).toEqual({
+      received: 3,
+      voters: 2,
+      anonymous: false,
+      items: [
+        { rank: 1, text: 'Pourquoi ?', votes: 2, nickname: 'A' },
+        { rank: 2, text: 'Quand ?', votes: 1, nickname: null },
+      ],
+    })
+    expect(report!.questions.find((x) => x.questionId === qMcq)!.qna).toBeNull()
+    expect(report!.players[0]).toMatchObject({ answerCount: 1, correctCount: 1 })
+  })
+
+  it('une étape sans résultat est vide et lit anonymous dans le payload', async () => {
+    const report = await getSessionReport(scopeQ, sessionQ)
+    const q = report!.questions.find((x) => x.questionId === qQnaEmpty)!
+    expect(q.qna).toEqual({ received: 0, voters: 0, anonymous: false, items: [] })
   })
 })

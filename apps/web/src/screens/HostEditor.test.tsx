@@ -270,6 +270,120 @@ describe('HostEditor : nuage de mots', () => {
   })
 })
 
+describe('HostEditor : questions de la salle', () => {
+  const qnaQuestion = (payload: Record<string, unknown>) => ({
+    ...baseQuestion,
+    id: 'quest3',
+    type: 'qna' as const,
+    payload,
+    source: null,
+  })
+  const defaults = { moderation: 'validated', anonymous: true, voteTimeLimit: 60 }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    fixtures.quizSource = null
+    fixtures.questionSource = null
+    fixtures.archivedAt = null
+  })
+  afterEach(cleanup)
+
+  async function openQna(payload: Record<string, unknown> = defaults) {
+    const { createQuestion, deleteQuestion } = await import('../api/quizzes')
+    vi.mocked(createQuestion).mockResolvedValueOnce(qnaQuestion(payload) as never)
+    vi.mocked(deleteQuestion).mockResolvedValueOnce(undefined as never)
+    renderEditor()
+    const select = (await screen.findByLabelText('Type de question')) as HTMLSelectElement
+    fireEvent.change(select, { target: { value: 'qna' } })
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Changer de type' }))
+    await screen.findByLabelText('Anonyme')
+    return { createQuestion }
+  }
+
+  it('choisir « Questions de la salle » crée une étape avec les réglages par défaut', async () => {
+    const { createQuestion } = await openQna()
+    const select = screen.getByLabelText('Type de question') as HTMLSelectElement
+    expect(within(select).getByRole('option', { name: 'Questions de la salle' })).toHaveValue('qna')
+    expect(createQuestion).toHaveBeenCalledWith('quiz1', expect.objectContaining({ type: 'qna', payload: defaults }))
+    expect(screen.getByLabelText('Durée de la saisie (secondes)')).toBeInTheDocument()
+    expect(screen.getByLabelText('Durée du vote (secondes)')).toHaveValue(60)
+    expect(screen.queryByText('Incomplète')).toBeNull()
+  })
+
+  it('la durée de saisie vaut 120 s par défaut au passage vers « Questions de la salle »', async () => {
+    const { createQuestion } = await openQna()
+    expect(createQuestion).toHaveBeenCalledWith('quiz1', expect.objectContaining({ type: 'qna', timeLimit: 120 }))
+  })
+
+  it('la durée de saisie accepte 600 s et refuse 601 s', async () => {
+    await openQna()
+    const field = screen.getByLabelText('Durée de la saisie (secondes)')
+    expect(field).toHaveAttribute('max', '600')
+    fireEvent.change(field, { target: { value: '600' } })
+    expect(screen.queryByText('Durée entre 5 et 600 s.')).toBeNull()
+    expect(screen.queryByText('Incomplète')).toBeNull()
+    fireEvent.change(field, { target: { value: '601' } })
+    expect((await screen.findAllByText('Durée entre 5 et 600 s.')).length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Incomplète').length).toBeGreaterThan(0)
+  })
+
+  it('un QCM reste borné à 120 s', async () => {
+    renderEditor()
+    const field = await screen.findByLabelText('Durée (secondes)')
+    expect(field).toHaveAttribute('max', '120')
+    fireEvent.change(field, { target: { value: '121' } })
+    expect((await screen.findAllByText('Durée entre 5 et 120 s.')).length).toBeGreaterThan(0)
+  })
+
+  it("une étape de plus de 120 s convertie en QCM affiche l'erreur, sans bridage", async () => {
+    const { createQuestion } = await openQna()
+    const { deleteQuestion } = await import('../api/quizzes')
+    fireEvent.change(screen.getByLabelText('Durée de la saisie (secondes)'), { target: { value: '300' } })
+    vi.mocked(createQuestion).mockImplementationOnce(
+      async (_quizId, input) =>
+        ({
+          ...baseQuestion,
+          id: 'quest4',
+          type: 'mcq',
+          timeLimit: input.timeLimit,
+          payload: input.payload,
+          source: null,
+        }) as never,
+    )
+    vi.mocked(deleteQuestion).mockResolvedValueOnce(undefined as never)
+    fireEvent.change(screen.getByLabelText('Type de question'), { target: { value: 'mcq' } })
+    await waitFor(() =>
+      expect(createQuestion).toHaveBeenCalledWith('quiz1', expect.objectContaining({ type: 'mcq', timeLimit: 300 })),
+    )
+    expect(await screen.findByLabelText('Durée (secondes)')).toHaveValue(300)
+    expect((await screen.findAllByText('Durée entre 5 et 120 s.')).length).toBeGreaterThan(0)
+  })
+
+  it('décocher « Anonyme » et choisir « Affichage direct » envoie le patch correspondant', async () => {
+    await openQna()
+    fireEvent.click(screen.getByLabelText('Anonyme'))
+    expect(
+      screen.getByText("Le pseudo de chaque participant s'affichera à côté de sa proposition."),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('Affichage direct'))
+    await waitFor(
+      () =>
+        expect(mockUpdateQuestion).toHaveBeenCalledWith(
+          'quiz1',
+          'quest3',
+          expect.objectContaining({ payload: { moderation: 'direct', anonymous: false, voteTimeLimit: 60 } }),
+        ),
+      { timeout: 2000 },
+    )
+  })
+
+  it("un voteTimeLimit de 9 rend l'étape incomplète", async () => {
+    await openQna({ ...defaults, voteTimeLimit: 9 })
+    expect(await screen.findByText('Durée du vote entre 10 et 600 s.')).toBeInTheDocument()
+    expect(screen.getAllByText('Incomplète').length).toBeGreaterThan(0)
+  })
+})
+
 describe('HostEditor : sondage', () => {
   const pollQuestion = (options: string[], multiple = false) => ({
     ...baseQuestion,

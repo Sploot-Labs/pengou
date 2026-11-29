@@ -13,6 +13,7 @@ export const QUESTION_TYPE_TITLES: Record<QuestionType, string> = {
   slider: 'Curseur',
   wordcloud: 'Nuage de mots',
   poll: 'Sondage',
+  qna: 'Questions de la salle',
 }
 
 /** Nom du schéma de contenu de chaque type dans `components.schemas`. */
@@ -23,6 +24,7 @@ export const CONTENT_SCHEMA_NAMES: Record<QuestionType, string> = {
   slider: 'ContenuCurseur',
   wordcloud: 'ContenuNuageDeMots',
   poll: 'ContenuSondage',
+  qna: 'ContenuQuestionsDeLaSalle',
 }
 
 /**
@@ -71,6 +73,17 @@ const CONTENT_TEXTS: Record<QuestionType, { description: string; properties: Rec
       multiple: 'Vrai pour autoriser plusieurs choix par joueur.',
     },
   },
+  qna: {
+    description:
+      "Questions de la salle : les joueurs proposent des textes (200 caractères au plus, 3 par joueur et 500 par partie), l'animateur prépare la liste, puis les joueurs votent pour 3 propositions au plus ; sans bonne réponse ni points. Le `timeLimit` de la question est la durée de la saisie. Tous les champs du contenu sont facultatifs : un objet vide donne les valeurs par défaut.",
+    properties: {
+      moderation:
+        "`validated` : une proposition ne s'affiche qu'une fois retenue par l'animateur. `direct` : elle s'affiche dès son arrivée, et l'animateur peut la retirer. Par défaut `validated`.",
+      anonymous:
+        "Vrai pour que rien ne relie une proposition à son auteur une fois l'étape terminée ; faux pour afficher le pseudo de l'auteur à côté de sa proposition, dans la partie, le rapport et l'export. Par défaut vrai.",
+      voteTimeLimit: 'Durée du vote, en secondes, de 10 à 600. Par défaut 60.',
+    },
+  },
 }
 
 /** Nom du schéma de contenu de chaque type tel que les réponses le rendent. */
@@ -83,7 +96,8 @@ export const RENDERED_CONTENT_SCHEMA_NAMES = Object.fromEntries(
  *
  * Fermés, pour les corps de requête : c'est ce qui rend les variantes exclusives (un contenu de
  * sondage n'est pas aussi un contenu de choix multiples, un objet non vide n'est pas un nuage de
- * mots). Le serveur, lui, ignore les champs inconnus.
+ * mots), à une exception près : l'objet vide, nuage de mots ou questions de la salle aux valeurs par
+ * défaut. Le serveur, lui, ignore les champs inconnus.
  *
  * Ouverts, pour les réponses : un contenu peut gagner un champ sans casser un client qui les
  * valide, comme le promet la description générale.
@@ -163,4 +177,5 @@ export const CONTENT_EXAMPLES: Record<QuestionType, unknown> = {
   slider: { min: 1900, max: 1950, correct: 1930, step: 1 },
   wordcloud: {},
   poll: { options: [{ label: 'Mardi' }, { label: 'Jeudi' }], multiple: false },
+  qna: { moderation: 'validated', anonymous: true, voteTimeLimit: 60 },
 }

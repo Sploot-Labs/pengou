@@ -144,7 +144,7 @@ describe('outils des quiz', () => {
     expect(byName.get('list_quizzes')).toBeUndefined()
   })
 
-  it("crée un quiz de six questions, une par type, en un appel, puis le relit dans l'ordre", async () => {
+  it("crée un quiz d'une question par type, en un appel, puis le relit dans l'ordre", async () => {
     const client = await clientFor(await newHost(), ['quizzes:read', 'quizzes:write'])
     const created = await call(client, 'create_quiz', {
       title: 'Quiz complet',
@@ -161,7 +161,7 @@ describe('outils des quiz', () => {
     expect(list(read.data.questions).map((q) => q.prompt)).toEqual(TYPES.map((type) => `Question ${type}`))
 
     const listed = await call(client, 'list_quizzes', {})
-    expect(listed.data.quizzes).toMatchObject([{ id: obj(created.data.quiz).id, questionCount: 6 }])
+    expect(listed.data.quizzes).toMatchObject([{ id: obj(created.data.quiz).id, questionCount: TYPES.length }])
   })
 
   it('cycle complet : ajout, modification, ordre, archivage, suppression', async () => {

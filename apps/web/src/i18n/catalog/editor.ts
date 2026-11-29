@@ -117,6 +117,20 @@ export const editor = defineCatalog({
       'The answers entered for this question will be erased. The rest (question text, duration, image) is kept.',
     'Changer de type': 'Change type',
     'Annuler#undo': 'Undo',
+
+    // Questions de la salle
+    'Durée de la saisie (secondes)': 'Submission time (seconds)',
+    'Durée entre 5 et {max} s.': 'Duration must be between 5 and {max} s.',
+    'Durée du vote entre {min} et {max} s.': 'Voting time must be between {min} and {max} s.',
+    Modération: 'Moderation',
+    "Validation par l'animateur": 'Approved by the host',
+    'Affichage direct': 'Shown right away',
+    Anonyme: 'Anonymous',
+    "Le pseudo de chaque participant s'affichera à côté de sa proposition.":
+      "Each participant's nickname will be shown next to their submission.",
+    'Durée du vote (secondes)': 'Voting time (seconds)',
+    'Les participants proposent des idées, puis votent pour leurs préférées. Pas de bonne réponse ni de points.':
+      'Participants suggest ideas, then vote for their favorites. No correct answer and no points.',
   },
   es: {
     QCM: 'Opción múltiple',
@@ -226,5 +240,19 @@ export const editor = defineCatalog({
       'Las respuestas introducidas para esta pregunta se borrarán. Lo demás (enunciado, duración, imagen) se conserva.',
     'Changer de type': 'Cambiar de tipo',
     'Annuler#undo': 'Deshacer',
+
+    // Questions de la salle
+    'Durée de la saisie (secondes)': 'Duración del envío (segundos)',
+    'Durée entre 5 et {max} s.': 'La duración debe estar entre 5 y {max} s.',
+    'Durée du vote entre {min} et {max} s.': 'La duración de la votación debe estar entre {min} y {max} s.',
+    Modération: 'Moderación',
+    "Validation par l'animateur": 'Validación por el anfitrión',
+    'Affichage direct': 'Visualización directa',
+    Anonyme: 'Anónimo',
+    "Le pseudo de chaque participant s'affichera à côté de sa proposition.":
+      'El apodo de cada participante se mostrará junto a su propuesta.',
+    'Durée du vote (secondes)': 'Duración de la votación (segundos)',
+    'Les participants proposent des idées, puis votent pour leurs préférées. Pas de bonne réponse ni de points.':
+      'Los participantes proponen ideas y luego votan por sus favoritas. Sin respuesta correcta ni puntos.',
   },
 })

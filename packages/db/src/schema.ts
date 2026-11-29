@@ -20,7 +20,15 @@ import { session, user } from './auth-schema.js'
 export const planEnum = pgEnum('plan', ['free', 'pro'])
 export const roleEnum = pgEnum('role', ['owner', 'admin', 'member'])
 export const invitationStatusEnum = pgEnum('invitation_status', ['pending', 'accepted', 'revoked'])
-export const questionTypeEnum = pgEnum('question_type', ['mcq', 'truefalse', 'text', 'slider', 'wordcloud', 'poll'])
+export const questionTypeEnum = pgEnum('question_type', [
+  'mcq',
+  'truefalse',
+  'text',
+  'slider',
+  'wordcloud',
+  'poll',
+  'qna',
+])
 export const libraryDifficultyEnum = pgEnum('library_difficulty', ['facile', 'moyen', 'difficile'])
 export const libraryAudienceEnum = pgEnum('library_audience', ['enfants', 'adultes', 'tous'])
 export const libraryOriginEnum = pgEnum('library_origin', ['builtin', 'instance'])
@@ -254,6 +262,39 @@ export const answerRecord = pgTable(
       columns: [t.sessionId, t.tenantId],
       foreignColumns: [gameSession.id, gameSession.tenantId],
       name: 'answer_record_session_tenant_fk',
+    }),
+  }),
+)
+
+// Résultat de l'étape « questions de la salle » : classement final des propositions retenues.
+// Volontairement sans aucune colonne liée à un joueur ni horodatage : le lien joueur/contribution
+// n'est jamais persisté. `nickname` n'apparaît dans `items` que si la question est non anonyme.
+export const qnaResult = pgTable(
+  'qna_result',
+  {
+    id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => gameSession.id, { onDelete: 'cascade' }),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenant.id),
+    questionId: uuid('question_id')
+      .notNull()
+      .references(() => question.id),
+    received: integer('received').notNull(),
+    voters: integer('voters').notNull(),
+    anonymous: boolean('anonymous').notNull(),
+    items: jsonb('items').$type<{ rank: number; text: string; votes: number; nickname: string | null }[]>().notNull(),
+  },
+  (t) => ({
+    sessionQuestionUnique: uniqueIndex('qna_result_session_question_uidx').on(t.sessionId, t.questionId),
+    tenantIdx: index('qna_result_tenant_idx').on(t.tenantId),
+    // Garantie base : tenant_id enfant DOIT coller au tenant de la session parente.
+    sessionTenantFk: foreignKey({
+      columns: [t.sessionId, t.tenantId],
+      foreignColumns: [gameSession.id, gameSession.tenantId],
+      name: 'qna_result_session_tenant_fk',
     }),
   }),
 )

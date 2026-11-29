@@ -186,6 +186,13 @@ const en = {
   'displayToken invalide ou déjà utilisé': 'invalid or already used displayToken',
   'displayToken invalide': 'invalid displayToken',
   'recordAnswer: session {id} absente du cache': 'recordAnswer: game {id} missing from the cache',
+  // Questions de la salle (qna-gateway.ts)
+  'host:reveal : indisponible pour cette étape': 'host:reveal: not available for this step',
+  'proposition requise': 'submission required',
+  'décision invalide': 'invalid decision',
+  "le résultat n'a pas pu être enregistré, réessayez": 'the result could not be saved, try again',
+  'mutateQna: session {id} absente du cache ou sans étape':
+    'mutateQna: game {id} missing from the cache or without a step',
 
   // Moteur de jeu
   'session introuvable : {id}': 'game not found: {id}',
@@ -204,6 +211,22 @@ const en = {
   'exclusion impossible au podium': 'players cannot be kicked at the podium',
   'joueur exclu de la partie': 'player kicked from the game',
   'erreur inconnue': 'unknown error',
+  // Moteur de jeu : questions de la salle
+  'étape sans réponse individuelle': 'this step takes no individual answer',
+  'la saisie est terminée': 'submissions are closed',
+  'proposition vide ou trop longue': 'submission empty or too long',
+  'proposition invalide': 'invalid submission',
+  'proposition déjà envoyée': 'submission already sent',
+  'limite de {max} propositions atteinte': 'limit of {max} submissions reached',
+  'le nombre maximal de propositions est atteint': 'the maximum number of submissions has been reached',
+  "le vote n'est pas ouvert": 'voting is not open',
+  'vote déjà enregistré': 'vote already recorded',
+  'vote invalide': 'invalid vote',
+  'proposition hors de la liste': 'submission not in the list',
+  'décision impossible hors saisie et préparation': 'decisions are only possible while collecting and preparing',
+  'proposition introuvable': 'submission not found',
+  'ouverture du vote impossible hors préparation': 'voting can only be opened while preparing',
+  'plus de {max} propositions retenues': 'more than {max} submissions kept',
 
   // Erreur interne (toute réponse de statut 500 ou plus)
   'Une erreur interne est survenue.': 'An internal error occurred.',
@@ -441,6 +464,12 @@ const es: Record<ServerKey, string> = {
   'displayToken invalide ou déjà utilisé': 'displayToken no válido o ya usado',
   'displayToken invalide': 'displayToken no válido',
   'recordAnswer: session {id} absente du cache': 'recordAnswer: partida {id} ausente de la caché',
+  // Questions de la salle (qna-gateway.ts)
+  'host:reveal : indisponible pour cette étape': 'host:reveal: no disponible en esta etapa',
+  'proposition requise': 'propuesta obligatoria',
+  'décision invalide': 'decisión no válida',
+  "le résultat n'a pas pu être enregistré, réessayez": 'no se ha podido guardar el resultado, inténtalo de nuevo',
+  'mutateQna: session {id} absente du cache ou sans étape': 'mutateQna: partida {id} ausente de la caché o sin etapa',
 
   'session introuvable : {id}': 'partida no encontrada: {id}',
   'impossible de générer un PIN unique': 'no se pudo generar un PIN único',
@@ -458,6 +487,22 @@ const es: Record<ServerKey, string> = {
   'exclusion impossible au podium': 'no se puede expulsar a jugadores en el podio',
   'joueur exclu de la partie': 'jugador expulsado de la partida',
   'erreur inconnue': 'error desconocido',
+  // Moteur de jeu : questions de la salle
+  'étape sans réponse individuelle': 'esta etapa no admite respuestas individuales',
+  'la saisie est terminée': 'el envío de propuestas ha terminado',
+  'proposition vide ou trop longue': 'propuesta vacía o demasiado larga',
+  'proposition invalide': 'propuesta no válida',
+  'proposition déjà envoyée': 'propuesta ya enviada',
+  'limite de {max} propositions atteinte': 'límite de {max} propuestas alcanzado',
+  'le nombre maximal de propositions est atteint': 'se ha alcanzado el número máximo de propuestas',
+  "le vote n'est pas ouvert": 'la votación no está abierta',
+  'vote déjà enregistré': 'voto ya registrado',
+  'vote invalide': 'voto no válido',
+  'proposition hors de la liste': 'propuesta fuera de la lista',
+  'décision impossible hors saisie et préparation': 'solo se puede decidir durante el envío y la preparación',
+  'proposition introuvable': 'propuesta no encontrada',
+  'ouverture du vote impossible hors préparation': 'solo se puede abrir la votación durante la preparación',
+  'plus de {max} propositions retenues': 'más de {max} propuestas aceptadas',
 
   // Erreur interne (toute réponse de statut 500 ou plus)
   'Une erreur interne est survenue.': 'Se ha producido un error interno.',
@@ -583,6 +628,13 @@ export const INDIRECT_MESSAGES: readonly ServerKey[] = [
   'mode multi : utilisateur requis',
   // Repli de `message()` (game-gateway.ts) pour une exception qui n'est pas une Error.
   'erreur inconnue',
+  // Motifs de refus des questions de la salle rendus par `qnaSubmitRefusal` et `qnaVoteRefusal`
+  // (packages/game/src/qna.ts), repris par les acquittements de la passerelle.
+  'proposition invalide',
+  'proposition déjà envoyée',
+  'limite de {max} propositions atteinte',
+  'le nombre maximal de propositions est atteint',
+  'proposition hors de la liste',
   // Constantes de l'authentification MCP (mcp/auth.ts) et du consentement OAuth (routes/oauth-consent.ts),
   // dont le nom ne finit pas par `_MESSAGE`.
   "Jeton d'accès OAuth requis.",
@@ -616,6 +668,11 @@ const csvEn = {
   Choix: 'Choice',
   Votes: 'Votes',
   Pourcentage: 'Percentage',
+  'Questions de la salle : {prompt} ({voters})': 'Audience questions: {prompt} ({voters})',
+  '{count} votant': '{count} voter',
+  '{count} votants': '{count} voters',
+  Rang: 'Rank',
+  Proposition: 'Submission',
 } as const satisfies Record<string, string>
 
 export type CsvKey = keyof typeof csvEn
@@ -641,6 +698,11 @@ const csvEs: Record<CsvKey, string> = {
   Choix: 'Opción',
   Votes: 'Votos',
   Pourcentage: 'Porcentaje',
+  'Questions de la salle : {prompt} ({voters})': 'Preguntas del público: {prompt} ({voters})',
+  '{count} votant': '{count} votante',
+  '{count} votants': '{count} votantes',
+  Rang: 'Posición',
+  Proposition: 'Propuesta',
 }
 
 /** Libellés du rapport CSV d'une partie, à part : ce ne sont pas des messages d'erreur. */

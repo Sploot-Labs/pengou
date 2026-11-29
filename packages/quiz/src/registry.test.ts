@@ -66,6 +66,7 @@ describe('validateQuestionPayload', () => {
   it('isScoredType : sondage et nuage de mots non notés', () => {
     expect(isScoredType('poll')).toBe(false)
     expect(isScoredType('wordcloud')).toBe(false)
+    expect(isScoredType('qna')).toBe(false)
     for (const t of ['mcq', 'truefalse', 'text', 'slider'] as const) expect(isScoredType(t)).toBe(true)
   })
 })

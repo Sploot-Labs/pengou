@@ -1,3 +1,4 @@
+import { QNA_DEFAULT_VOTE_SECONDS, QNA_MAX_VOTE_SECONDS, QNA_MIN_VOTE_SECONDS, type QnaPayload } from '@splootlabs/quiz'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { signOut, useSession } from '../api/auth'
@@ -57,6 +58,8 @@ function typeLabel(type: QuestionType): string {
       return t('Nuage de mots')
     case 'poll':
       return t('Sondage')
+    case 'qna':
+      return t('Questions de la salle')
   }
 }
 
@@ -124,6 +127,12 @@ export interface PollQuestion extends QuestionBase {
   options: { id: string; label: string }[]
   multiple: boolean
 }
+export interface QnaQuestion extends QuestionBase {
+  type: 'qna'
+  moderation: 'direct' | 'validated'
+  anonymous: boolean
+  voteTimeLimit: number
+}
 export type Question =
   | McqQuestion
   | TrueFalseQuestion
@@ -131,9 +140,33 @@ export type Question =
   | SliderQuestion
   | WordcloudQuestion
   | PollQuestion
+  | QnaQuestion
 
 const POLL_MIN_OPTIONS = 2
 const POLL_MAX_OPTIONS = 6
+
+function voteTimeLimitError(): string {
+  return t('Durée du vote entre {min} et {max} s.', { min: QNA_MIN_VOTE_SECONDS, max: QNA_MAX_VOTE_SECONDS })
+}
+function isValidVoteTimeLimit(n: number): boolean {
+  return Number.isInteger(n) && n >= QNA_MIN_VOTE_SECONDS && n <= QNA_MAX_VOTE_SECONDS
+}
+
+/** Durée de saisie par défaut d'une étape « Questions de la salle » : écrire demande plus de temps
+ * que répondre à un QCM. */
+const QNA_DEFAULT_COLLECT_SECONDS = 120
+
+/** Borne haute produit de `timeLimit` : la saisie libre dispose de la même marge que le vote. */
+function maxTimeLimit(type: QuestionType): number {
+  return type === 'qna' ? QNA_MAX_VOTE_SECONDS : 120
+}
+
+/** Message d'erreur de `timeLimit`, ou null s'il est valide. */
+function timeLimitError(q: Question): string | null {
+  const max = maxTimeLimit(q.type)
+  if (Number.isInteger(q.timeLimit) && q.timeLimit >= 5 && q.timeLimit <= max) return null
+  return q.type === 'qna' ? t('Durée entre 5 et {max} s.', { max }) : t('Durée entre 5 et 120 s.')
+}
 
 function fromApiQuestion(row: ApiQuestion): Question {
   const base = {
@@ -187,6 +220,16 @@ function fromApiQuestion(row: ApiQuestion): Question {
         type: 'poll',
         options: payload.options.map((o, i) => ({ id: `opt-${i}`, label: o.label })),
         multiple: payload.multiple ?? false,
+      }
+    }
+    case 'qna': {
+      const payload = row.payload as Partial<QnaPayload>
+      return {
+        ...base,
+        type: 'qna',
+        moderation: payload.moderation ?? 'validated',
+        anonymous: payload.anonymous ?? true,
+        voteTimeLimit: payload.voteTimeLimit ?? QNA_DEFAULT_VOTE_SECONDS,
       }
     }
   }
@@ -257,6 +300,13 @@ function toQuestionPatch(q: Question): UpdateQuestionInput {
         readingTime: q.readingTime,
         payload: { options: q.options.map((o) => ({ label: o.label })), multiple: q.multiple },
       }
+    case 'qna':
+      return {
+        prompt: q.prompt,
+        timeLimit: q.timeLimit,
+        readingTime: q.readingTime,
+        payload: { moderation: q.moderation, anonymous: q.anonymous, voteTimeLimit: q.voteTimeLimit },
+      }
   }
 }
 
@@ -311,6 +361,14 @@ function defaultCreateInput(type: QuestionType): CreateQuestionInput {
           multiple: false,
         },
       }
+    case 'qna':
+      return {
+        type,
+        prompt,
+        timeLimit: QNA_DEFAULT_COLLECT_SECONDS,
+        readingTime,
+        payload: { moderation: 'validated', anonymous: true, voteTimeLimit: QNA_DEFAULT_VOTE_SECONDS },
+      }
   }
 }
 
@@ -325,6 +383,7 @@ function hasTypeSpecificData(q: Question): boolean {
     case 'truefalse':
     case 'slider':
     case 'wordcloud':
+    case 'qna':
       return false
   }
 }
@@ -334,9 +393,10 @@ function validationError(q: Question): string | null {
   if (q.prompt.trim().length === 0) return t('Intitulé manquant.')
   // Number fields yield NaN when cleared; reject NaN and out-of-range values so
   // an invalid duration can never reach the timer, nor an invalid launch. The
-  // server itself only requires a positive integer — [5, 120] is a client-side
-  // product guardrail, kept from the prototype.
-  if (!Number.isInteger(q.timeLimit) || q.timeLimit < 5 || q.timeLimit > 120) return t('Durée entre 5 et 120 s.')
+  // server itself only requires a positive integer — the range is a client-side
+  // product guardrail, kept from the prototype (wider for a `qna` collection).
+  const durationError = timeLimitError(q)
+  if (durationError) return durationError
   // 0 = pas de temps de lecture (valeur légitime), donc seul le signe/l'intégrité est vérifié —
   // pas de borne haute produit comme pour `timeLimit`.
   if (!Number.isInteger(q.readingTime) || q.readingTime < 0) return t('Le temps de lecture doit être un entier ≥ 0.')
@@ -356,6 +416,8 @@ function validationError(q: Question): string | null {
         return t('La valeur correcte doit être comprise entre le minimum et le maximum.')
       if (!(q.step > 0)) return t('Le pas doit être positif.')
       return null
+    case 'qna':
+      return isValidVoteTimeLimit(q.voteTimeLimit) ? null : voteTimeLimitError()
     case 'truefalse':
     case 'wordcloud':
       return null
@@ -370,8 +432,8 @@ function validationError(q: Question): string | null {
 function fieldErrors(q: Question): Record<string, string> {
   const errs: Record<string, string> = {}
   if (q.prompt.trim().length === 0) errs['q-prompt'] = t('Intitulé manquant.')
-  if (!Number.isInteger(q.timeLimit) || q.timeLimit < 5 || q.timeLimit > 120)
-    errs['q-duration'] = t('Durée entre 5 et 120 s.')
+  const durationError = timeLimitError(q)
+  if (durationError) errs['q-duration'] = durationError
   if (!Number.isInteger(q.readingTime) || q.readingTime < 0)
     errs['q-reading-time'] = t('Le temps de lecture doit être un entier ≥ 0.')
   switch (q.type) {
@@ -398,6 +460,9 @@ function fieldErrors(q: Question): Record<string, string> {
       if (q.correctValue < q.min || q.correctValue > q.max)
         errs['q-slider-correct'] = t('La valeur correcte doit être comprise entre le minimum et le maximum.')
       if (!(q.step > 0)) errs['q-slider-step'] = t('Le pas doit être positif.')
+      break
+    case 'qna':
+      if (!isValidVoteTimeLimit(q.voteTimeLimit)) errs['q-vote-duration'] = voteTimeLimitError()
       break
     case 'truefalse':
     case 'wordcloud':
@@ -778,7 +843,9 @@ export function HostEditor() {
     input.prompt = keep.prompt
     input.media = keep.media
     input.mediaAlt = keep.mediaAlt
-    input.timeLimit = keep.timeLimit
+    // Vers `qna`, la durée d'un QCM n'a pas de sens pour une saisie libre : on part du défaut. Dans
+    // l'autre sens, la durée est conservée telle quelle et l'erreur s'affiche si elle dépasse 120 s.
+    if (type !== 'qna') input.timeLimit = keep.timeLimit
     input.readingTime = keep.readingTime
     return fromApiQuestion({
       id: keep.id,
@@ -1379,15 +1446,18 @@ export function HostEditor() {
                         <option value="slider">{t('Curseur')}</option>
                         <option value="wordcloud">{t('Nuage de mots')}</option>
                         <option value="poll">{t('Sondage')}</option>
+                        <option value="qna">{t('Questions de la salle')}</option>
                       </select>
                     </div>
                     <div className="host-field">
-                      <label htmlFor="q-duration">{t('Durée (secondes)')}</label>
+                      <label htmlFor="q-duration">
+                        {selected.type === 'qna' ? t('Durée de la saisie (secondes)') : t('Durée (secondes)')}
+                      </label>
                       <input
                         id="q-duration"
                         type="number"
                         min={5}
-                        max={120}
+                        max={maxTimeLimit(selected.type)}
                         value={selected.timeLimit}
                         onChange={(e) => updateSelected({ timeLimit: Number(e.target.value) })}
                         aria-invalid={fErrors['q-duration'] ? true : undefined}
@@ -1551,6 +1621,74 @@ export function HostEditor() {
                         {t('Les participants votent en direct. Pas de bonne réponse ni de points.')}
                       </p>
                     </div>
+                  )}
+
+                  {selected.type === 'qna' && (
+                    <>
+                      <fieldset className="host-field">
+                        <legend>{t('Modération')}</legend>
+                        <div className="host-truefalse">
+                          <label>
+                            <input
+                              type="radio"
+                              name="qna-moderation"
+                              checked={selected.moderation === 'validated'}
+                              onChange={() => updateSelected({ moderation: 'validated' } as Partial<QnaQuestion>)}
+                            />
+                            {t("Validation par l'animateur")}
+                          </label>
+                          <label>
+                            <input
+                              type="radio"
+                              name="qna-moderation"
+                              checked={selected.moderation === 'direct'}
+                              onChange={() => updateSelected({ moderation: 'direct' } as Partial<QnaQuestion>)}
+                            />
+                            {t('Affichage direct')}
+                          </label>
+                        </div>
+                      </fieldset>
+                      <div className="host-field">
+                        <label className="host-option-row__correct-label">
+                          <input
+                            type="checkbox"
+                            checked={selected.anonymous}
+                            onChange={(e) => updateSelected({ anonymous: e.target.checked } as Partial<QnaQuestion>)}
+                          />
+                          {t('Anonyme')}
+                        </label>
+                        {!selected.anonymous && (
+                          <p className="host-field__help">
+                            {t("Le pseudo de chaque participant s'affichera à côté de sa proposition.")}
+                          </p>
+                        )}
+                      </div>
+                      <div className="host-field">
+                        <label htmlFor="q-vote-duration">{t('Durée du vote (secondes)')}</label>
+                        <input
+                          id="q-vote-duration"
+                          type="number"
+                          min={QNA_MIN_VOTE_SECONDS}
+                          max={QNA_MAX_VOTE_SECONDS}
+                          value={selected.voteTimeLimit}
+                          onChange={(e) =>
+                            updateSelected({ voteTimeLimit: Number(e.target.value) } as Partial<QnaQuestion>)
+                          }
+                          aria-invalid={fErrors['q-vote-duration'] ? true : undefined}
+                          aria-describedby={fErrors['q-vote-duration'] ? 'q-vote-duration-error' : undefined}
+                        />
+                        {fErrors['q-vote-duration'] && (
+                          <p className="host-inline-error" id="q-vote-duration-error">
+                            {fErrors['q-vote-duration']}
+                          </p>
+                        )}
+                      </div>
+                      <p className="host-field__help">
+                        {t(
+                          'Les participants proposent des idées, puis votent pour leurs préférées. Pas de bonne réponse ni de points.',
+                        )}
+                      </p>
+                    </>
                   )}
 
                   {selected.type === 'truefalse' && (

@@ -44,6 +44,7 @@ import { WORDCLOUD_MAX_WORD_LENGTH, wordKey } from '@splootlabs/quiz'
 import { clientIpFromRequest, compileTrust, pinFailureKey } from './client-ip.js'
 import { FailureBudget } from './failure-budget.js'
 import { localizeMessage, socketLang } from './i18n/localize.js'
+import { createQnaGateway } from './qna-gateway.js'
 
 export type GameGatewayDeps = {
   engine: Engine
@@ -63,7 +64,7 @@ export type GameGatewayDeps = {
 }
 
 /** Métadonnées côté passerelle reliant une session moteur (mémoire) à sa persistance en base. */
-type SessionMeta = {
+export type SessionMeta = {
   dbSessionId: string
   tenantId: string
   /** Sources distinctes des questions (copiées de la bibliothèque), jointes au `podium` pour que
@@ -135,6 +136,13 @@ type SessionMeta = {
   wordcloudBroadcastTimeout: ReturnType<typeof setTimeout> | null
   /** Horodatage (ms epoch) de la dernière diffusion `wordcloud:update`, 0 si aucune. */
   lastWordcloudBroadcastAt: number
+  /** Diffusion différée des vues des questions de la salle (voir `qna-gateway.ts`) : au plus un
+   * minuteur en attente par session, `null` sinon. */
+  qnaBroadcastTimeout: ReturnType<typeof setTimeout> | null
+  /** Horodatage (ms epoch) de la dernière diffusion `qna:host`/`qna:screen`, 0 si aucune. */
+  lastQnaBroadcastAt: number
+  /** Dernière étape annoncée à la salle (`questionId/étape`) : rejouer une clôture n'annonce rien deux fois. */
+  qnaAnnouncedStep: string | null
 }
 
 /** Durée de vie d'une partie de démonstration : au-delà, le balayage l'abandonne. */
@@ -180,7 +188,7 @@ const DEFAULT_AUTO_ADVANCE_DELAY_MS = 10_000
 const MIN_AUTO_ADVANCE_DELAY_S = 1
 const MAX_AUTO_ADVANCE_DELAY_S = 120
 
-type SocketData = {
+export type SocketData = {
   role?: 'host' | 'player' | 'screen'
   sessionId?: string
   playerId?: string
@@ -225,8 +233,21 @@ function viewersRoomName(sessionId: string): string {
   return `viewers:${sessionId}`
 }
 
+/** Room du seul animateur : la vue des questions de la salle porte des textes que le grand écran
+ * ne doit pas recevoir en mode validé, d'où une room distincte de `viewers:<id>`. */
+function hostsRoomName(sessionId: string): string {
+  return `hosts:${sessionId}`
+}
+
+function screensRoomName(sessionId: string): string {
+  return `screens:${sessionId}`
+}
+
 function message(err: unknown): string {
-  return err instanceof Error ? err.message : 'erreur inconnue'
+  if (!(err instanceof Error)) return 'erreur inconnue'
+  // Une erreur de requête Drizzle recopie ses paramètres, donc l'état moteur avec ses propositions
+  // et ses auteurs : rien de cela ne part vers un socket.
+  return err.message.startsWith('Failed query:') ? 'erreur serveur' : err.message
 }
 
 /** Acquittement d'échec dans la langue de la socket, avec le code machine du refus s'il en a un. */
@@ -300,6 +321,11 @@ function distinctSources(rows: Array<{ source: ContentSource | null }>): Content
  * expirée, utilisateur qui n'est plus l'hôte, ou retiré de l'espace). */
 const HOST_REVOKED_MESSAGE = "votre session a expiré ou vous n'êtes plus membre de cet espace"
 
+/** Vrai si la question courante est une étape « questions de la salle », sans tenir compte de la phase. */
+function isCurrentQna(session: Readonly<GameSession>): boolean {
+  return session.questions[session.currentIndex]?.type === 'qna'
+}
+
 function playersPayload(
   session: GameSession,
 ): Array<{ id: string; nickname: string; score: number; connected: boolean }> {
@@ -350,6 +376,21 @@ export async function registerGameGateway(
   // IPv6 (voir PIN_FAILURE_WINDOW_MS et pinFailureKey).
   const pinFailures = new FailureBudget({ max: config.pinFailureMax, windowMs: PIN_FAILURE_WINDOW_MS })
   const trustProxy = compileTrust(config.trustedProxies)
+  const qnaGateway = createQnaGateway({
+    io,
+    engine,
+    appDb,
+    requireLiveHost,
+    doAdvance,
+    clearQuestionTimeout,
+    emitTimer,
+    getMeta: (sessionId) => sessionMetaByEngineId.get(sessionId),
+    errorAck,
+    localize: (socket, text) => localizeMessage(text, (socket.data as SocketData).lang ?? 'fr'),
+    roomName,
+    hostsRoomName,
+    screensRoomName,
+  })
 
   /** Refuse la tentative si l'IP de la socket a épuisé son budget d'échecs de PIN. */
   function assertPinBudget(socket: Socket): void {
@@ -543,7 +584,7 @@ export async function registerGameGateway(
    * Anti-triche : `questionResult` n'est lu qu'après `reveal()` (phases testées ici), comme ailleurs. */
   function replayUnscoredRevealTo(socket: Socket, session: GameSession): boolean {
     if (session.phase !== 'reveal' && session.phase !== 'scoreboard') return false
-    if (engine.isCurrentQuestionScored(session)) return false
+    if (engine.isCurrentQuestionScored(session) || isCurrentQna(session)) return false
     const view = engine.playerQuestionView(session)
     if (view) socket.emit('question:show', view)
     replayWordcloudTo(socket, session)
@@ -589,7 +630,15 @@ export async function registerGameGateway(
     clearAdvanceTimeout(meta)
     const current = await engine.getSession(sessionId)
     if (current.phase === 'question') {
-      await doRevealBySession(sessionId, meta, false)
+      if (isCurrentQna(current)) {
+        // Cette étape ne révèle rien et n'affiche aucun classement de joueurs : `reveal` sert
+        // seulement à effacer `session.qna`, sans `question:reveal` ni `scoreboard`.
+        meta.autoRevealedRounds.add(current.currentIndex)
+        await qnaGateway.saveResultBeforeLeaving(sessionId, meta, current)
+        await engine.reveal(sessionId)
+      } else {
+        await doRevealBySession(sessionId, meta, false)
+      }
     }
     if (current.currentIndex + 1 < current.questions.length) {
       return startQuestionFlow(sessionId, meta)
@@ -619,6 +668,10 @@ export async function registerGameGateway(
    * déclenchent. `doRevealBySession` appelle `clearQuestionTimeout` en premier : une révélation
    * manuelle (host:reveal) annule donc ce minuteur avant qu'il ne fire. */
   function scheduleQuestionTimeout(sessionId: string, meta: SessionMeta, session: GameSession): void {
+    if (isCurrentQna(session)) {
+      qnaGateway.scheduleStepTimeout(sessionId, meta, session)
+      return
+    }
     clearQuestionTimeout(meta)
     if (session.phase !== 'question') return
     const scheduledIndex = session.currentIndex
@@ -656,6 +709,7 @@ export async function registerGameGateway(
     clearAdvanceTimeout(meta)
     clearLobbyBroadcastTimeout(meta)
     clearWordcloudBroadcastTimeout(meta)
+    qnaGateway.clearBroadcast(meta)
     for (const playerId of meta.playerDbIds.keys()) activeSocketIdByPlayerId.delete(playerId)
     for (const [token, sid] of screenTokenToSessionId) {
       if (sid === sessionId) {
@@ -796,6 +850,9 @@ export async function registerGameGateway(
       lastLobbyBroadcastAt: 0,
       wordcloudBroadcastTimeout: null,
       lastWordcloudBroadcastAt: 0,
+      qnaBroadcastTimeout: null,
+      lastQnaBroadcastAt: 0,
+      qnaAnnouncedStep: null,
     })
     pinToSessionId.set(session.pin, session.id)
     return { session }
@@ -841,6 +898,8 @@ export async function registerGameGateway(
     data.sessionId = undefined
     await socket.leave(roomName(sessionId))
     await socket.leave(viewersRoomName(sessionId))
+    await socket.leave(hostsRoomName(sessionId))
+    await socket.leave(screensRoomName(sessionId))
   }
 
   /** Écrit les answer_record d'UNE manche donnée (`idx`), sans garde `revealedRounds`. Idempotent
@@ -1047,6 +1106,7 @@ export async function registerGameGateway(
       // déclencher pendant les `await` ci-dessous et faire avancer la session sous nos pieds.
       clearAdvanceTimeout(meta)
 
+      await qnaGateway.saveResultBeforeLeaving(sessionId, meta, current)
       const revealed = await engine.reveal(sessionId) // crédite uniquement — PAS de question:reveal
       await persistRound(meta, revealed)
 
@@ -1091,6 +1151,11 @@ export async function registerGameGateway(
   function timerPayload(session: GameSession): { timeLimit: number; startedAt: number | null } | null {
     const question = session.questions[session.currentIndex]
     if (!question) return null
+    if (question.type === 'qna') {
+      // Durée de l'étape en cours : `null` hors saisie et vote (préparation, classement).
+      const timeLimit = engine.qnaDeadlineSeconds(session)
+      return timeLimit === null || !session.qna ? null : { timeLimit, startedAt: session.qna.stepStartedAt }
+    }
     return { timeLimit: question.timeLimit, startedAt: session.questionStartedAt }
   }
 
@@ -1117,6 +1182,7 @@ export async function registerGameGateway(
     clearAdvanceTimeout(meta)
     // Une diffusion du nuage encore en attente concerne la question qu'on quitte.
     clearWordcloudBroadcastTimeout(meta)
+    qnaGateway.clearBroadcast(meta)
     const session = await engine.startQuestion(sessionId)
     if (session.phase === 'reading') {
       const view = engine.readingView(session)
@@ -1132,8 +1198,12 @@ export async function registerGameGateway(
     } else {
       const view = engine.playerQuestionView(session)
       io.to(roomName(sessionId)).emit('question:show', view)
-      emitTimer(sessionId, session)
-      scheduleQuestionTimeout(sessionId, meta, session) // P1-7 : auto-révélation à expiration
+      if (session.qna) {
+        await qnaGateway.onOpened(sessionId, meta, session)
+      } else {
+        emitTimer(sessionId, session)
+        scheduleQuestionTimeout(sessionId, meta, session) // P1-7 : auto-révélation à expiration
+      }
     }
     return session
   }
@@ -1151,6 +1221,10 @@ export async function registerGameGateway(
     if (session.phase !== 'question') return
     const view = engine.playerQuestionView(session)
     io.to(roomName(sessionId)).emit('question:show', view)
+    if (session.qna) {
+      await qnaGateway.onOpened(sessionId, meta, session)
+      return
+    }
     emitTimer(sessionId, session)
     scheduleQuestionTimeout(sessionId, meta, session) // P1-7 : idem après la phase de lecture
   }
@@ -1199,6 +1273,8 @@ export async function registerGameGateway(
     socket.emit('question:show', alreadyAnswered === undefined ? view : { ...view, alreadyAnswered })
     const timer = timerPayload(session)
     if (timer) socket.emit('timer', timer)
+    const { role, playerId } = socket.data as SocketData
+    if (role === 'player' && playerId) qnaGateway.replayToPlayer(socket, session, playerId)
   }
 
   /** Snapshot d'état émis à UN SEUL socket qui vient de `host:reconnect` (Task 8) — sans lui, un
@@ -1240,8 +1316,12 @@ export async function registerGameGateway(
       case 'question':
         replayCurrentQuestionTo(socket, session)
         replayWordcloudTo(socket, session)
+        qnaGateway.replayToViewer(socket, session)
         break
       case 'reveal': {
+        // Questions de la salle : seul un instant sépare la sortie de l'étape de la suite du quiz,
+        // et aucun classement de joueurs ne doit être rejoué.
+        if (isCurrentQna(session)) break
         const view = engine.playerQuestionView(session)
         if (view) socket.emit('question:show', view)
         replayWordcloudTo(socket, session)
@@ -1252,6 +1332,7 @@ export async function registerGameGateway(
       case 'scoreboard':
         // Question non notée : l'hôte reste sur la révélation (répartition, nuage), jamais sur le
         // classement. Même rejeu que le cas 'reveal' ; `host:reconnect` annonce alors 'reveal'.
+        if (isCurrentQna(session)) break
         if (!replayUnscoredRevealTo(socket, session)) replayWordcloudTo(socket, session)
         socket.emit('scoreboard', { ranking: engine.ranking(session) })
         break
@@ -1337,6 +1418,9 @@ export async function registerGameGateway(
           lastLobbyBroadcastAt: 0,
           wordcloudBroadcastTimeout: null,
           lastWordcloudBroadcastAt: 0,
+          qnaBroadcastTimeout: null,
+          lastQnaBroadcastAt: 0,
+          qnaAnnouncedStep: null,
         }
         sessionMetaByEngineId.set(session.id, meta)
         pinToSessionId.set(session.pin, row.id)
@@ -1374,6 +1458,7 @@ export async function registerGameGateway(
           // ré-ancré à neuf, cohérent avec la phase 'reading' ci-dessus) — sans ça, une manche
           // reprise après redémarrage ne se fermerait jamais côté serveur si personne n'agit.
           scheduleQuestionTimeout(row.id, meta, reanchored)
+          await qnaGateway.rehydrate(row.id, meta, reanchored)
         }
       } catch {
         // Session individuellement introuvable/corrompue (ex. `engine_state` absent malgré la
@@ -1417,6 +1502,8 @@ export async function registerGameGateway(
       if (isLang(lang)) (socket.data as SocketData).lang = lang
     })
 
+    qnaGateway.registerSocket(socket)
+
     socket.on('host:create', async (payload: { quizId?: unknown } | undefined, ack?: (res: unknown) => void) => {
       const reply = typeof ack === 'function' ? ack : () => {}
       try {
@@ -1434,6 +1521,7 @@ export async function registerGameGateway(
         data.sessionId = session.id
         await socket.join(roomName(session.id))
         await socket.join(viewersRoomName(session.id))
+        await socket.join(hostsRoomName(session.id))
 
         reply({ sessionId: session.id, pin: session.pin })
       } catch (e) {
@@ -1566,6 +1654,7 @@ export async function registerGameGateway(
         data.sessionId = sessionId
         await socket.join(roomName(sessionId))
         await socket.join(viewersRoomName(sessionId))
+        await socket.join(hostsRoomName(sessionId))
         emitReconnectSnapshot(socket, session)
         // Enchaînement automatique : rejoue le compte à rebours en cours à l'hôte qui reprend en
         // pleine étape classement (le minuteur serveur, lui, continue de tourner sans être touché),
@@ -1635,6 +1724,9 @@ export async function registerGameGateway(
         const current = await engine.getSession(sessionId)
         if (current.phase === 'lobby') {
           throw new Error('host:reveal : aucune question active (session encore en lobby)')
+        }
+        if (isCurrentQna(current)) {
+          throw new Error('host:reveal : indisponible pour cette étape')
         }
       } catch (e) {
         reply(errorAck(socket, e))
@@ -2026,6 +2118,7 @@ export async function registerGameGateway(
         data.sessionId = sessionId
         await socket.join(roomName(sessionId))
         await socket.join(viewersRoomName(sessionId))
+        await socket.join(screensRoomName(sessionId))
         reply({ ok: true })
 
         // Latecomer (Task 3, hardening) : le grand écran connecté en PLEINE QUESTION doit
@@ -2038,6 +2131,7 @@ export async function registerGameGateway(
         // Clôture d'une question non notée : l'écran reste sur la révélation, rejouée ici (nuage
         // compris) ; sinon, rejeu du nuage en cours comme avant.
         if (!replayUnscoredRevealTo(socket, session)) replayWordcloudTo(socket, session)
+        qnaGateway.replayToViewer(socket, session)
       } catch (e) {
         reply(errorAck(socket, e))
       }
@@ -2072,12 +2166,14 @@ export async function registerGameGateway(
           data.sessionId = sessionId
           await socket.join(roomName(sessionId))
           await socket.join(viewersRoomName(sessionId))
+          await socket.join(screensRoomName(sessionId))
           reply({ ok: true })
 
           const session = await engine.getSession(sessionId)
           socket.emit('lobby:update', { players: playersPayload(session) })
           replayCurrentQuestionTo(socket, session)
           if (!replayUnscoredRevealTo(socket, session)) replayWordcloudTo(socket, session)
+          qnaGateway.replayToViewer(socket, session)
         } catch (e) {
           reply(errorAck(socket, e))
         }
@@ -2124,6 +2220,7 @@ export async function registerGameGateway(
         clearReadingTimeout(meta)
         clearLobbyBroadcastTimeout(meta)
         clearWordcloudBroadcastTimeout(meta)
+        qnaGateway.clearBroadcast(meta)
       }
       sessionMetaByEngineId.delete(id)
       const pin = store.evict(id)

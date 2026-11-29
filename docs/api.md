@@ -154,6 +154,16 @@ curl -X POST https://quiz.example.org/api/quizzes/$QUIZ_ID/questions \
        "payload": {"options": [{"label": "Mardi"}, {"label": "Jeudi"}], "multiple": false}}'
 ```
 
+Questions de la salle (`qna`) : les joueurs proposent des textes, puis votent pour leurs préférés, sans bonne réponse ni points. Le `timeLimit` est la durée de la saisie (l'éditeur la borne à 600 secondes) ; `voteTimeLimit` celle du vote, de 10 à 600 secondes. `moderation` vaut `validated` (l'animateur retient chaque proposition avant qu'elle ne s'affiche) ou `direct` (elle s'affiche dès son arrivée). `anonymous` à `false` affiche le pseudo de l'auteur, y compris dans le rapport. Tous ces champs sont facultatifs : un `payload` vide donne une étape validée, anonyme, avec 60 secondes de vote.
+
+```sh
+curl -X POST https://quiz.example.org/api/quizzes/$QUIZ_ID/questions \
+  -H "Authorization: Bearer $PENGOU_KEY" \
+  -H "content-type: application/json" \
+  -d '{"type": "qna", "prompt": "Vos questions pour le comité de direction", "timeLimit": 180,
+       "payload": {"moderation": "validated", "anonymous": true, "voteTimeLimit": 60}}'
+```
+
 Une question invalide répond 400 avec un message qui nomme le champ en défaut.
 
 Pour modifier une question, `PATCH /api/quizzes/:quizId/questions/:questionId` accepte les mêmes champs, tous facultatifs, sauf `type` : le type d'une question ne change pas, et un champ `type` dans le corps est ignoré sans erreur. Un `payload` fourni remplace le contenu en entier ; il est validé selon le type de la question. `"media": null` retire l'image et, sauf si le corps fournit un `mediaAlt`, son texte alternatif.
@@ -312,6 +322,7 @@ La description OpenAPI porte la version du contrat dans `info.version`. Ce numé
 Historique des versions :
 
 - 1.0.0 : première version de l'API par clé.
+- 1.1.0 (2026-11-29) : type de question `qna` (questions de la salle) avec son schéma de contenu, champ `qna` des questions du rapport de partie, et contenu de question d'un corps de modification décrit par `anyOf` au lieu de `oneOf`, un objet vide pouvant être un nuage de mots ou des questions de la salle.
 
 Pour qui modifie le code : le fichier `apps/server/src/openapi/contract.json` enregistre ce numéro et une empreinte du contrat (routes, paramètres, schémas, statuts et permissions, sans les textes ni les exemples). Le test `apps/server/src/openapi/contract.test.ts` échoue dès que l'un des deux change. Il faut alors décider du numéro d'après la règle ci-dessus, modifier `API_VERSION` dans `apps/server/src/openapi/document.ts` si le contrat diffère de celui de la dernière version publiée de Pengou, ajouter une ligne à l'historique, puis enregistrer l'empreinte :
 

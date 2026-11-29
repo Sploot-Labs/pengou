@@ -6,8 +6,17 @@ import { text, textPayloadExample, textPayloadSchema } from './text.js'
 import { slider, sliderPayloadExample, sliderPayloadSchema } from './slider.js'
 import { wordcloud, wordcloudPayloadExample, wordcloudPayloadSchema } from './wordcloud.js'
 import { poll, pollPayloadExample, pollPayloadSchema } from './poll.js'
+import { qna, qnaPayloadExample, qnaPayloadSchema } from './qna.js'
 
-export const questionTypes: Record<QuestionType, QuestionTypeDef> = { mcq, truefalse, text, slider, wordcloud, poll }
+export const questionTypes: Record<QuestionType, QuestionTypeDef> = {
+  mcq,
+  truefalse,
+  text,
+  slider,
+  wordcloud,
+  poll,
+  qna,
+}
 
 /** Schéma zod du payload de chaque type : structure et bornes, pour décrire l'entrée des outils MCP. */
 export const questionPayloadSchemas: Record<QuestionType, z.ZodType> = {
@@ -17,6 +26,7 @@ export const questionPayloadSchemas: Record<QuestionType, z.ZodType> = {
   slider: sliderPayloadSchema,
   wordcloud: wordcloudPayloadSchema,
   poll: pollPayloadSchema,
+  qna: qnaPayloadSchema,
 }
 
 /** Un payload valide par type, montré aux assistants IA avec le schéma. */
@@ -27,6 +37,7 @@ export const questionPayloadExamples: Record<QuestionType, unknown> = {
   slider: sliderPayloadExample,
   wordcloud: wordcloudPayloadExample,
   poll: pollPayloadExample,
+  qna: qnaPayloadExample,
 }
 
 export function isScoredType(type: QuestionType): boolean {

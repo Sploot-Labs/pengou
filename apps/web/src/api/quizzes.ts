@@ -9,6 +9,7 @@
  * (the `question` table has no such column) — see `HostEditor.tsx` for how
  * that affects the editor UI.
  */
+import type { QnaPayload } from '@splootlabs/quiz'
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from './client'
 
 /** Attribution d'un contenu issu de la bibliothèque (copie conservée sur le quiz et ses questions). */
@@ -18,7 +19,7 @@ export interface ContentSource {
   url?: string
 }
 
-export type QuestionType = 'mcq' | 'truefalse' | 'text' | 'slider' | 'wordcloud' | 'poll'
+export type QuestionType = 'mcq' | 'truefalse' | 'text' | 'slider' | 'wordcloud' | 'poll' | 'qna'
 
 export interface Quiz {
   id: string
@@ -76,6 +77,7 @@ export type QuestionPayload =
   | SliderPayload
   | WordcloudPayload
   | PollPayload
+  | QnaPayload
 
 export interface Question {
   id: string

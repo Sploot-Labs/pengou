@@ -232,6 +232,17 @@ export const host = defineCatalog({
     'Texte alternatif': 'Alt text',
     "Décrivez l'image pour les personnes qui ne la voient pas, sans donner la réponse.":
       "Describe the image for people who can't see it, without giving away the answer.",
+
+    // Questions de la salle (type, rapport de partie)
+    'Questions de la salle': 'Audience questions',
+    'Aucune proposition': 'No submissions',
+    'Questions de la salle, {contributions}, {voters}': 'Audience questions, {contributions}, {voters}',
+    '{n} contribution': '{n} contribution',
+    '{n} contributions': '{n} contributions',
+    '{n} votant': '{n} voter',
+    '{n} votants': '{n} voters',
+    '{text} ({votes})': '{text} ({votes})',
+    '{text} ({votes}), {nickname}': '{text} ({votes}), {nickname}',
   },
   es: {
     // Partagé par plusieurs écrans de la zone
@@ -470,5 +481,16 @@ export const host = defineCatalog({
     'Texte alternatif': 'Texto alternativo',
     "Décrivez l'image pour les personnes qui ne la voient pas, sans donner la réponse.":
       'Describe la imagen para las personas que no pueden verla, sin dar la respuesta.',
+
+    // Questions de la salle (type, rapport de partie)
+    'Questions de la salle': 'Preguntas del público',
+    'Aucune proposition': 'Ninguna propuesta',
+    'Questions de la salle, {contributions}, {voters}': 'Preguntas del público, {contributions}, {voters}',
+    '{n} contribution': '{n} contribución',
+    '{n} contributions': '{n} contribuciones',
+    '{n} votant': '{n} votante',
+    '{n} votants': '{n} votantes',
+    '{text} ({votes})': '{text} ({votes})',
+    '{text} ({votes}), {nickname}': '{text} ({votes}), {nickname}',
   },
 })

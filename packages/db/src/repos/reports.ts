@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
-import { aggregateWords, tallyPoll, type PollAnswer, type PollPayload } from '@splootlabs/quiz'
+import { aggregateWords, tallyPoll, type PollAnswer, type PollPayload, type QnaPayload } from '@splootlabs/quiz'
 import { schema } from '../index.js'
+import { listQnaResults, type QnaResultItem } from './qna.js'
 import { loadWordcloudRemoved } from './session.js'
 import type { TenantScope } from '../tenant.js'
 
@@ -31,14 +32,16 @@ export type SessionReport = {
     type: (typeof schema.question.$inferSelect)['type']
     orderIndex: number
     answerCount: number
-    /** null pour un nuage de mots et un sondage (pas de bonne réponse). */
+    /** null pour un nuage de mots, un sondage et les questions de la salle (pas de bonne réponse). */
     correctCount: number | null
-    /** null pour un nuage de mots et un sondage, ou sans réponse. */
+    /** null pour un nuage de mots, un sondage et les questions de la salle, ou sans réponse. */
     avgTimeMs: number | null
     /** Agrégat des mots pour un nuage, null pour les autres types. */
     wordcloud: { participants: number; totalWords: number; words: { text: string; count: number }[] } | null
     /** Répartition des votes pour un sondage, null pour les autres types. */
     poll: { voters: number; multiple: boolean; options: { label: string; votes: number }[] } | null
+    /** Propositions classées pour les questions de la salle, null pour les autres types. */
+    qna: { received: number; voters: number; anonymous: boolean; items: QnaResultItem[] } | null
   }[]
   players: {
     playerId: string
@@ -197,7 +200,25 @@ export async function getSessionReport(scope: TenantScope, sessionId: string): P
       pollAnswers.set(r.questionId, list)
     }
   }
+  // Questions de la salle : résultat persisté en fin d'étape (absent si l'étape a été passée).
+  const qnaByQuestion = new Map((await listQnaResults(scope.db, sessionId)).map((r) => [r.questionId, r]))
   const questions: SessionReport['questions'] = questionRows.map(({ payload, ...q }) => {
+    if (q.type === 'qna') {
+      const saved = qnaByQuestion.get(q.questionId)
+      return {
+        ...q,
+        correctCount: null,
+        avgTimeMs: null,
+        wordcloud: null,
+        poll: null,
+        qna: {
+          received: saved?.received ?? 0,
+          voters: saved?.voters ?? 0,
+          anonymous: saved?.anonymous ?? (payload as QnaPayload).anonymous !== false,
+          items: saved?.items ?? [],
+        },
+      }
+    }
     if (q.type === 'poll') {
       const p = payload as PollPayload
       const tally = tallyPoll(p.options.length, pollAnswers.get(q.questionId) ?? [])
@@ -207,6 +228,7 @@ export async function getSessionReport(scope: TenantScope, sessionId: string): P
         correctCount: null,
         avgTimeMs: null,
         wordcloud: null,
+        qna: null,
         poll: {
           voters: tally.voters,
           multiple: p.multiple === true,
@@ -214,13 +236,14 @@ export async function getSessionReport(scope: TenantScope, sessionId: string): P
         },
       }
     }
-    if (q.type !== 'wordcloud') return { ...q, wordcloud: null, poll: null }
+    if (q.type !== 'wordcloud') return { ...q, wordcloud: null, poll: null, qna: null }
     const agg = aggregateWords(wordsByQuestion.get(q.questionId) ?? [], new Set(removed[q.questionId] ?? []))
     return {
       ...q,
       correctCount: null,
       avgTimeMs: null,
       poll: null,
+      qna: null,
       wordcloud: {
         participants: agg.participants,
         totalWords: agg.totalWords,
@@ -247,8 +270,8 @@ export async function getSessionReport(scope: TenantScope, sessionId: string): P
       and(
         eq(schema.answerRecord.playerId, schema.sessionPlayer.id),
         eq(schema.answerRecord.tenantId, scope.tenantId),
-        // Les nuages de mots et les sondages ne comptent ni comme réponse donnée ni comme réponse correcte.
-        sql`${schema.answerRecord.questionId} in (select id from question where type not in ('wordcloud', 'poll'))`,
+        // Les nuages de mots, les sondages et les questions de la salle ne comptent ni comme réponse donnée ni comme réponse correcte.
+        sql`${schema.answerRecord.questionId} in (select id from question where type not in ('wordcloud', 'poll', 'qna'))`,
       ),
     )
     .where(and(eq(schema.sessionPlayer.sessionId, sessionId), eq(schema.sessionPlayer.tenantId, scope.tenantId)))

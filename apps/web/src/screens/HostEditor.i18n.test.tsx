@@ -95,6 +95,7 @@ describe('HostEditor traduit', () => {
       'Slider',
       'Word cloud',
       'Poll',
+      'Audience questions',
     ])
     // Le prompt vide donne une erreur de validation, traduite dans la liste et le formulaire.
     expect(screen.getByText('To fix: Question text missing.')).toBeInTheDocument()
@@ -112,6 +113,7 @@ describe('HostEditor traduit', () => {
       'Deslizador',
       'Nube de palabras',
       'Encuesta',
+      'Preguntas del público',
     ])
     expect(screen.getByText('Por corregir: Falta el enunciado.')).toBeInTheDocument()
   })

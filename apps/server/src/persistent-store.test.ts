@@ -8,7 +8,7 @@ import {
   createGameSession,
   setSessionStatus,
 } from '@splootlabs/db'
-import type { GameSession } from '@splootlabs/game'
+import type { GameSession, QnaState } from '@splootlabs/game'
 import { PersistentSessionStore } from './persistent-store.js'
 
 let ctx: Awaited<ReturnType<typeof startTestDb>>
@@ -268,6 +268,75 @@ describe('PersistentSessionStore', () => {
     expect((await new PersistentSessionStore(ctx.db).get(s.id))!.answers[0]['player-2']).toBeUndefined()
     await store.flushAll()
     expect((await new PersistentSessionStore(ctx.db).get(s.id))!.answers[0]['player-2'].timeMs).toBe(4000)
+  })
+
+  describe('questions de la salle', () => {
+    const qnaState = (): QnaState => ({
+      questionId: 'q1',
+      step: 'collect',
+      stepStartedAt: 1000,
+      received: 1,
+      items: [{ id: 'item-1', text: 'Salaires ?', nickname: null, decision: 'pending', votes: 0 }],
+      authors: { 'player-1': ['item-1'] },
+      voters: {},
+      voterCount: 0,
+      voteItemIds: [],
+      cursor: 0,
+    })
+
+    async function persistedWithQna(pin: string) {
+      const dbSession = await createGameSession(tenantScope(ctx.db, tenantId), { quizId, hostId: ownerId, pin })
+      await setSessionStatus(ctx.db, dbSession!.id, 'active')
+      const s: GameSession = { ...makeSession(dbSession!.id, dbSession!.pin), qna: qnaState() }
+      const store = new PersistentSessionStore(ctx.db)
+      await store.save(s)
+      return { s, store }
+    }
+
+    it('qna survit à un rechargement depuis la base', async () => {
+      const { s } = await persistedWithQna('900401')
+      expect((await new PersistentSessionStore(ctx.db).get(s.id))!.qna).toEqual(qnaState())
+    })
+
+    it("une décision de l'animateur (save) est écrite immédiatement, sans flushAll", async () => {
+      const { s, store } = await persistedWithQna('900402')
+      const decided = structuredClone(s)
+      decided.qna!.items[0]!.decision = 'removed'
+      await store.save(decided)
+      expect((await new PersistentSessionStore(ctx.db).get(s.id))!.qna!.items[0]!.decision).toBe('removed')
+    })
+
+    it('un changement de curseur (save) est écrit immédiatement, sans flushAll', async () => {
+      const { s, store } = await persistedWithQna('900403')
+      const moved = structuredClone(s)
+      moved.qna!.cursor = 1
+      await store.save(moved)
+      expect((await new PersistentSessionStore(ctx.db).get(s.id))!.qna!.cursor).toBe(1)
+    })
+
+    it('mutateQna : visible tout de suite dans le cache, écrit en base seulement après coalescence', async () => {
+      const { s, store } = await persistedWithQna('900404')
+      await store.mutateQna(s.id, (qna) => {
+        qna.received = 2
+      })
+      expect((await store.peek(s.id))!.qna!.received).toBe(2)
+      expect((await new PersistentSessionStore(ctx.db).get(s.id))!.qna!.received).toBe(1)
+      await store.flushAll()
+      expect((await new PersistentSessionStore(ctx.db).get(s.id))!.qna!.received).toBe(2)
+    })
+
+    it("mutateQna rejette si la session n'est pas en cache ou n'a pas d'étape", async () => {
+      const store = new PersistentSessionStore(ctx.db)
+      await expect(store.mutateQna(crypto.randomUUID(), () => {})).rejects.toThrow()
+      const dbSession = await createGameSession(tenantScope(ctx.db, tenantId), {
+        quizId,
+        hostId: ownerId,
+        pin: '900405',
+      })
+      await setSessionStatus(ctx.db, dbSession!.id, 'active')
+      await store.save(makeSession(dbSession!.id, dbSession!.pin))
+      await expect(store.mutateQna(dbSession!.id, () => {})).rejects.toThrow()
+    })
   })
 
   it('recordAnswer rejette pour une session absente du cache', async () => {

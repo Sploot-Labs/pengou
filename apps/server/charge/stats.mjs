@@ -52,6 +52,21 @@ export const DIFFUSION_P95_MAX_MS = 1000
 export const LAG_SERVEUR_P99_MAX_MS = 200
 export const LAG_GENERATEUR_P99_MAX_MS = 100
 
+// Plafond de propositions par partie : QNA_MAX_TOTAL de @splootlabs/quiz.
+export const QNA_MAX_TOTAL = 500
+
+/**
+ * Acquittements acceptés que le palier doit produire. Questions de la salle : un vote par joueur et
+ * une proposition par joueur dans la limite du plafond par partie (les suivantes sont refusées, c'est
+ * le comportement voulu et non une erreur).
+ */
+export function acquittementsAttendus(resume) {
+  if (resume.parametres?.qna) {
+    return (resume.parties ?? []).reduce((a, p) => a + Math.min(p.rejoints, QNA_MAX_TOTAL) + p.rejoints, 0)
+  }
+  return resume.joueurs.rejoints * resume.parametres?.questions
+}
+
 /**
  * Verdict d'un palier à partir du résumé JSON. `invalide` si le générateur lui-même est saturé ou
  * si l'horloge est incohérente (la mesure ne vaut rien) ; sinon `reussi` si les sept critères
@@ -63,10 +78,9 @@ export function verdict(resume) {
     zeroDeconnexion: resume.deconnexions === 0,
     // Aucune erreur du générateur (ack hors délai, réponse refusée, connexion).
     zeroErreur: Object.values(resume.erreurs ?? {}).reduce((a, b) => a + b, 0) === 0 && resume.erreurs !== undefined,
-    // Chaque joueur rejoint a vu accepter une réponse à chaque question.
+    // Chaque joueur rejoint a vu accepter une réponse à chaque question (voir acquittementsAttendus).
     toutesReponses:
-      (resume.parties ?? []).reduce((a, p) => a + p.reponsesAcceptees, 0) ===
-      resume.joueurs.rejoints * resume.parametres?.questions,
+      (resume.parties ?? []).reduce((a, p) => a + p.reponsesAcceptees, 0) === acquittementsAttendus(resume),
     reponseP95: resume.latences.reponse.p95 <= REPONSE_P95_MAX_MS,
     diffusionP95: resume.latences.diffusion.p95 <= DIFFUSION_P95_MAX_MS,
     // Sans aucun échantillon /metrics, le critère ne peut pas être tenu.

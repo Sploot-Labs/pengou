@@ -249,7 +249,10 @@ function schemas(): Record<string, JsonSchema> {
     ContenuDeQuestion: {
       description:
         "Contenu propre au type de la question, tel qu'un corps de requête l'envoie. Les champs inconnus y sont refusés par le schéma (le serveur, lui, les ignore).",
-      oneOf: QUESTION_TYPES.map((type) => schemaRef(CONTENT_SCHEMA_NAMES[type])),
+      // `anyOf` et non `oneOf` : un objet vide est à la fois un nuage de mots et des questions de la
+      // salle (tous leurs champs sont facultatifs). Le serveur valide le contenu contre le type de la
+      // question, ce qui lève l'ambiguïté.
+      anyOf: QUESTION_TYPES.map((type) => schemaRef(CONTENT_SCHEMA_NAMES[type])),
     },
     ContenuDeQuestionRendu: {
       description:
@@ -532,6 +535,7 @@ function schemas(): Record<string, JsonSchema> {
               'avgTimeMs',
               'wordcloud',
               'poll',
+              'qna',
             ],
             properties: {
               questionId: uuid('Identifiant de la question.'),
@@ -541,17 +545,18 @@ function schemas(): Record<string, JsonSchema> {
               answerCount: {
                 type: 'integer',
                 minimum: 0,
-                description: 'Réponses données ; pour un sondage, le nombre de votants.',
+                description:
+                  'Réponses données ; pour un sondage, le nombre de votants ; 0 pour des questions de la salle, dont les votants sont dans `qna`.',
               },
               correctCount: {
                 type: ['integer', 'null'],
                 minimum: 0,
-                description: 'Réponses justes ; `null` pour un nuage de mots ou un sondage.',
+                description: 'Réponses justes ; `null` pour un nuage de mots, un sondage ou des questions de la salle.',
               },
               avgTimeMs: {
                 type: ['number', 'null'],
                 description:
-                  'Temps de réponse moyen en millisecondes ; `null` sans réponse, et pour un nuage de mots ou un sondage.',
+                  'Temps de réponse moyen en millisecondes ; `null` sans réponse, et pour un nuage de mots, un sondage ou des questions de la salle.',
               },
               wordcloud: {
                 description: 'Pour un nuage de mots, les mots proposés ; `null` pour les autres types.',
@@ -602,6 +607,48 @@ function schemas(): Record<string, JsonSchema> {
                   { type: 'null' },
                 ],
               },
+              qna: {
+                description:
+                  'Pour des questions de la salle, le classement des propositions retenues ; `null` pour les autres types. Une étape passée sans vote rend des compteurs à 0 et une liste vide.',
+                anyOf: [
+                  {
+                    type: 'object',
+                    required: ['received', 'voters', 'anonymous', 'items'],
+                    properties: {
+                      received: {
+                        type: 'integer',
+                        minimum: 0,
+                        description:
+                          "Propositions reçues pendant la saisie, y compris celles que l'animateur a retirées.",
+                      },
+                      voters: { type: 'integer', minimum: 0, description: 'Joueurs ayant voté.' },
+                      anonymous: {
+                        type: 'boolean',
+                        description: "Vrai si l'étape était anonyme : aucun pseudo n'est alors rendu.",
+                      },
+                      items: {
+                        type: 'array',
+                        description:
+                          "Propositions retenues pour le vote, de la plus votée à la moins votée, à égalité dans leur ordre d'arrivée. Les propositions retirées ne sont pas conservées.",
+                        items: {
+                          type: 'object',
+                          required: ['rank', 'text', 'votes', 'nickname'],
+                          properties: {
+                            rank: { type: 'integer', minimum: 1, description: 'Rang, à partir de 1.' },
+                            text: { type: 'string' },
+                            votes: { type: 'integer', minimum: 0 },
+                            nickname: {
+                              type: ['string', 'null'],
+                              description: "Pseudo de l'auteur, ou `null` si l'étape était anonyme.",
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                  { type: 'null' },
+                ],
+              },
             },
           },
         },
@@ -618,12 +665,12 @@ function schemas(): Record<string, JsonSchema> {
               correctCount: {
                 type: 'integer',
                 minimum: 0,
-                description: 'Réponses justes, hors nuages de mots et sondages.',
+                description: 'Réponses justes, hors nuages de mots, sondages et questions de la salle.',
               },
               answerCount: {
                 type: 'integer',
                 minimum: 0,
-                description: 'Réponses données, hors nuages de mots et sondages.',
+                description: 'Réponses données, hors nuages de mots, sondages et questions de la salle.',
               },
             },
           },

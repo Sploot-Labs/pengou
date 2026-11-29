@@ -23,6 +23,7 @@ function question(over: Partial<SessionReportQuestion>): SessionReportQuestion {
     avgTimeMs: null,
     wordcloud: null,
     poll: null,
+    qna: null,
     ...over,
   }
 }
@@ -149,5 +150,56 @@ describe('SessionReport, questions sondage', () => {
     ])
     expect(within(rowOf('QCM')).getByText('Question la plus ratée')).toBeTruthy()
     expect(within(rowOf('Sondage')).queryByText('Question la plus ratée')).toBeNull()
+  })
+})
+
+describe('SessionReport, questions de la salle', () => {
+  const qna = (over: Partial<NonNullable<SessionReportQuestion['qna']>>) => ({
+    received: 0,
+    voters: 0,
+    anonymous: true,
+    items: [],
+    ...over,
+  })
+
+  it('affiche la liste classée, avec le pseudo seulement si non anonyme', async () => {
+    await renderReport([
+      question({
+        questionId: 'n',
+        prompt: 'Nommées',
+        qna: qna({
+          received: 5,
+          voters: 2,
+          anonymous: false,
+          items: [
+            { rank: 1, text: 'Pourquoi ?', votes: 2, nickname: 'Ana' },
+            { rank: 2, text: 'Quand ?', votes: 1, nickname: null },
+          ],
+        }),
+      }),
+      question({
+        questionId: 'a',
+        prompt: 'Anonymes',
+        orderIndex: 1,
+        qna: qna({ received: 1, voters: 1, items: [{ rank: 1, text: 'Comment ?', votes: 1, nickname: null }] }),
+      }),
+    ])
+    const named = within(rowOf('Nommées'))
+    expect(named.getByText('Questions de la salle, 5 contributions, 2 votants')).toBeTruthy()
+    expect(within(rowOf('Anonymes')).getByText('Questions de la salle, 1 contribution, 1 votant')).toBeTruthy()
+    const lis = named.getAllByRole('listitem').map((li) => li.textContent)
+    expect(lis).toEqual(['Pourquoi ? (2 votes), Ana', 'Quand ? (1 vote)'])
+    expect(within(rowOf('Anonymes')).getByText('Comment ? (1 vote)')).toBeTruthy()
+  })
+
+  it('affiche « Aucune proposition » sans résultat et ne la marque pas comme la plus ratée', async () => {
+    await renderReport([
+      question({ questionId: 'a', prompt: 'QCM', answerCount: 4, correctCount: 2, avgTimeMs: 2000 }),
+      question({ questionId: 'e', prompt: 'Vide', orderIndex: 1, qna: qna({}) }),
+    ])
+    expect(within(rowOf('Vide')).getByText('Aucune proposition')).toBeTruthy()
+    expect(within(rowOf('Vide')).queryByText(/contribution|votant/)).toBeNull()
+    expect(within(rowOf('Vide')).queryByText('Question la plus ratée')).toBeNull()
+    expect(within(rowOf('QCM')).getByText('Question la plus ratée')).toBeTruthy()
   })
 })

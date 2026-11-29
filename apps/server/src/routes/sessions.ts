@@ -44,6 +44,8 @@ function buildReportCsv(report: SessionReport, lang: Lang): string {
   const participants = (count: number) =>
     l(pluralCategory(lang, count) === 'one' ? '{count} participant' : '{count} participants', { count })
   const words = (count: number) => l(pluralCategory(lang, count) === 'one' ? '{count} mot' : '{count} mots', { count })
+  const votersLabel = (count: number) =>
+    l(pluralCategory(lang, count) === 'one' ? '{count} votant' : '{count} votants', { count })
   const rows: (string | number | null)[][] = []
 
   rows.push([l('Partie {pin} — {title}', { pin: report.session.pin, title: report.session.quizTitle })])
@@ -63,6 +65,8 @@ function buildReportCsv(report: SessionReport, lang: Lang): string {
       rows.push([q.orderIndex + 1, q.prompt, q.wordcloud.participants, null, null])
     } else if (q.poll) {
       rows.push([q.orderIndex + 1, q.prompt, q.poll.voters, null, null])
+    } else if (q.qna) {
+      rows.push([q.orderIndex + 1, q.prompt, q.qna.voters, null, null])
     } else {
       rows.push([q.orderIndex + 1, q.prompt, q.answerCount, q.correctCount, q.avgTimeMs])
     }
@@ -91,6 +95,21 @@ function buildReportCsv(report: SessionReport, lang: Lang): string {
     rows.push([l('Sondage : {prompt} ({participants})', { prompt: q.prompt, participants: participants(voters) })])
     rows.push([l('Choix'), l('Votes'), l('Pourcentage')])
     for (const o of q.poll.options) rows.push([o.label, o.votes, pollPercent(o.votes, voters)])
+  }
+
+  // Une section par étape « Questions de la salle » : propositions classées, pseudo seulement si
+  // l'étape n'est pas anonyme (le champ est de toute façon null en anonyme).
+  for (const q of report.questions) {
+    if (!q.qna) continue
+    rows.push([])
+    const { voters, anonymous, items } = q.qna
+    rows.push([l('Questions de la salle : {prompt} ({voters})', { prompt: q.prompt, voters: votersLabel(voters) })])
+    rows.push(
+      anonymous ? [l('Rang'), l('Proposition'), l('Votes')] : [l('Rang'), l('Proposition'), l('Votes'), l('Pseudo')],
+    )
+    for (const it of items) {
+      rows.push(anonymous ? [it.rank, it.text, it.votes] : [it.rank, it.text, it.votes, it.nickname])
+    }
   }
 
   return toCsv(rows, { bom: true })
