@@ -283,6 +283,12 @@
   font-size: 3.25rem;
 }
 
+/* Grand écran : le chrono rétrécit avec l'énoncé quand la place manque (--prompt-fit, posé par
+   useFitToScreen sur la question et la révélation ; vaut 1 partout ailleurs). */
+.ab-timer--xl {
+  zoom: var(--prompt-fit, 1);
+}
+
 /* ====================================================================== */
 /* PIN Marquee — signature element                                        */
 /* ====================================================================== */
@@ -2030,19 +2036,42 @@ fieldset.host-field > legend {
 .big-live {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  /* --prompt-fit (posé par useFitToScreen) resserre aussi les espacements quand la place manque. */
+  gap: calc(var(--space-5) * var(--prompt-fit, 1));
   flex: 1;
 }
 
 /* The live question is the hero of the projector — largest type on screen. */
 .big-live__prompt {
   position: relative;
-  font-size: var(--fs-display);
+  /* Palier de taille selon la longueur de l'énoncé (classes --l, --xl, --xxl ci-dessous), puis
+     facteur --prompt-fit posé par useFitToScreen quand les réponses ne tiennent toujours pas. */
+  font-size: calc(var(--prompt-size, var(--fs-display)) * var(--prompt-fit, 1));
   line-height: 1.05;
   text-align: center;
-  max-width: 18ch;
+  text-wrap: balance;
+  max-width: var(--prompt-measure, 18ch);
   margin: 0 auto;
   padding: var(--space-4);
+}
+
+/* Énoncé long : texte plus petit et colonne plus large, pour que les réponses restent à l'écran. */
+.big-live__prompt--l {
+  --prompt-size: clamp(2rem, 1.2rem + 2.6vw, 3.5rem);
+  --prompt-measure: 24ch;
+  line-height: 1.1;
+}
+
+.big-live__prompt--xl {
+  --prompt-size: clamp(1.6rem, 0.95rem + 1.9vw, 2.75rem);
+  --prompt-measure: 34ch;
+  line-height: 1.15;
+}
+
+.big-live__prompt--xxl {
+  --prompt-size: clamp(1.4rem, 0.85rem + 1.4vw, 2.1rem);
+  --prompt-measure: 48ch;
+  line-height: 1.2;
 }
 
 /* Brand gradient glow behind the hero question (decorative, no text on it). */
@@ -2494,7 +2523,7 @@ fieldset.host-field > legend {
 .big-answers {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: var(--space-4);
+  gap: calc(var(--space-4) * var(--prompt-fit, 1));
   width: min(1000px, 100%);
   margin: 0 auto;
 }
@@ -2513,14 +2542,15 @@ fieldset.host-field > legend {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 88px;
-  padding: var(--space-3) var(--space-4);
+  min-height: calc(88px * var(--prompt-fit, 1));
+  padding: calc(var(--space-3) * var(--prompt-fit, 1)) var(--space-4);
   border-radius: var(--radius-md);
   background: var(--tile-color);
   color: var(--tile-ink);
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: var(--fs-h2);
+  /* Les réponses rétrécissent moins que l'énoncé : 80 % de leur taille au plancher de --prompt-fit. */
+  font-size: calc(var(--fs-h2) * (0.6 + 0.4 * var(--prompt-fit, 1)));
   box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35);
 }
 
@@ -4148,7 +4178,9 @@ p.source-credit {
 }
 
 .question-image--big {
-  max-height: 45vh;
+  /* Réduite plus vite que l'énoncé quand le grand écran manque de hauteur (voir .big-live__prompt) :
+     les réponses passent avant l'illustration. */
+  max-height: calc(45vh * var(--prompt-fit, 1) * var(--prompt-fit, 1));
 }
 
 .question-image--host {

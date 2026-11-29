@@ -30,6 +30,7 @@ import { ThemeProvider } from '../theme/ThemeProvider.js'
 import { AnswerShape, JoinInvite, Logo, PinDisplay, SoundToggle, TimerRing } from '../ui'
 import { PodiumCredits } from '../ui/SourceCredit'
 import { QuestionImage } from '../ui/QuestionImage'
+import { promptSizeTier, useFitToScreen } from '../ui/bigPromptFit'
 import { ClosingView, ConversionFooter, PodiumView } from './Podium'
 import { useT } from '../i18n/useT'
 import { t, tp as tpNow } from '../i18n/t'
@@ -105,6 +106,11 @@ type JoinState = 'connecting' | 'joined' | 'error'
  * choisi côté front). */
 const REVEAL_HOLD_MS = 5000
 
+/** Classes de l'énoncé du grand écran, avec son palier de taille (voir `promptSizeTier`). */
+function promptClassName(prompt: string): string {
+  return `big-live__prompt big-live__prompt--${promptSizeTier(prompt)}`
+}
+
 function BigScreenInner() {
   // Abonne l'écran à la langue : les textes calculés plus bas (helpers hors composant compris) suivent.
   const { tp, formatNumber } = useT()
@@ -163,6 +169,9 @@ function BigScreenInner() {
   const [autoRemaining, setAutoRemaining] = useState<number | null>(null)
 
   const focusPhaseHeading = useFocusOnMount<HTMLHeadingElement>()
+  // Énoncé long : palier de taille selon la longueur, puis réduction mesurée si l'énoncé, l'image
+  // et les réponses ne tiennent toujours pas dans la hauteur de l'écran.
+  const fitRef = useFitToScreen<HTMLDivElement>(`${phase}:${question?.id ?? ''}:${reading?.prompt ?? ''}`)
 
   /* ---------------------------------------------------------------- */
   /* screen:join — une seule tentative (jeton à usage unique)           */
@@ -687,7 +696,7 @@ function BigScreenInner() {
         )}
 
         {phase === 'reading' && reading && (
-          <div className="big-live big-live--reading">
+          <div className="big-live big-live--reading" ref={fitRef}>
             <div className="big-live__header">
               <span className="host-badge">{t('Lecture en cours')}</span>
               <span className="big-live__reading-count" aria-hidden="true">
@@ -697,7 +706,7 @@ function BigScreenInner() {
 
             {/* L'énoncé SEUL — aucune option/réponse : le payload `question:reading`
               n'en contient d'ailleurs pas (voir `ReadingView` ci-dessus, anti-triche). */}
-            <h1 className="big-live__prompt" ref={focusPhaseHeading} tabIndex={-1}>
+            <h1 className={promptClassName(reading.prompt)} ref={focusPhaseHeading} tabIndex={-1}>
               {reading.prompt}
             </h1>
 
@@ -750,7 +759,7 @@ function BigScreenInner() {
         )}
 
         {phase === 'question' && question && !cloudLive && (
-          <div className="big-live">
+          <div className="big-live" ref={fitRef}>
             <div className="big-live__header">
               <span className="host-badge">{t('Question en cours')}</span>
               <TimerRing
@@ -761,7 +770,7 @@ function BigScreenInner() {
               />
             </div>
 
-            <h1 className="big-live__prompt" ref={focusPhaseHeading} tabIndex={-1}>
+            <h1 className={promptClassName(question.prompt)} ref={focusPhaseHeading} tabIndex={-1}>
               {question.prompt}
             </h1>
 
@@ -784,14 +793,14 @@ function BigScreenInner() {
         )}
 
         {phase === 'reveal' && !cloudLive && (
-          <div className="big-live">
+          <div className="big-live" ref={fitRef}>
             {question ? (
               <>
                 <div className="big-live__header">
                   <span className="host-badge">{t('Révélation')}</span>
                 </div>
 
-                <h1 className="big-live__prompt" ref={focusPhaseHeading} tabIndex={-1}>
+                <h1 className={promptClassName(question.prompt)} ref={focusPhaseHeading} tabIndex={-1}>
                   {question.prompt}
                 </h1>
 
