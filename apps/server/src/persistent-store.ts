@@ -1,6 +1,6 @@
 import type { Db } from '@splootlabs/db'
 import { saveEngineState, loadEngineState, loadEngineStateByPin, clearEngineState } from '@splootlabs/db'
-import type { GameSession, SessionStore, SubmittedAnswer } from '@splootlabs/game'
+import type { GameSession, QnaState, SessionStore, SubmittedAnswer } from '@splootlabs/game'
 
 /** Voir `packages/game/src/store.ts` (MemorySessionStore) : même décision — un PIN reste
  * associable jusqu'à ce que la session atteigne la phase terminale `podium`. */
@@ -38,7 +38,8 @@ export class PersistentSessionStore implements SessionStore {
 
   /** Signature des champs dont un changement rend l'écriture CRITIQUE (durabilité immédiate) :
    * phase, index de manche, ensemble des manches créditées, ensemble des joueurs, mots retirés
-   * d'un nuage (un retrait de l'hôte doit survivre à un redémarrage). Un changement
+   * d'un nuage (un retrait de l'hôte doit survivre à un redémarrage), étape, curseur et décisions
+   * des questions de la salle. Un changement
    * « answers-only » (réponses accumulées d'une manche non révélée) ne modifie AUCUN de ces champs
    * → écriture coalescée. Le crédit (scoring) et les transitions de phase restent, eux, durables
    * immédiatement — condition de la cicatrisation P1-8 et de l'idempotence du reveal. */
@@ -53,6 +54,9 @@ export class PersistentSessionStore implements SessionStore {
       creditedRounds,
       players,
       removed: s.wordcloudRemoved ?? {},
+      qna: s.qna
+        ? { step: s.qna.step, cursor: s.qna.cursor, decisions: s.qna.items.map((i) => [i.id, i.decision]) }
+        : null,
     })
   }
 
@@ -121,6 +125,14 @@ export class PersistentSessionStore implements SessionStore {
     const forRound = session.answers[round] ?? {}
     forRound[playerId] = structuredClone(submitted)
     session.answers[round] = forRound
+    this.scheduleFlush(id)
+  }
+
+  /** Applique un envoi ou un vote au cache sans copier la session : écriture coalescée, comme une réponse. */
+  async mutateQna(id: string, mutate: (qna: QnaState) => void): Promise<void> {
+    const qna = this.byId.get(id)?.qna
+    if (!qna) throw new Error(`mutateQna: session ${id} absente du cache ou sans étape`)
+    mutate(qna)
     this.scheduleFlush(id)
   }
 

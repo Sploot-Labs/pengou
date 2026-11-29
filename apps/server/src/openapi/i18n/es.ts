@@ -83,6 +83,7 @@ export const openApiEs: Readonly<Record<string, string>> = {
   Curseur: 'Deslizador',
   'Nuage de mots': 'Nube de palabras',
   Sondage: 'Encuesta',
+  'Questions de la salle': 'Preguntas del público',
   'Question ajoutée.': 'Pregunta añadida.',
   'Question invalide : le message nomme le champ en défaut.':
     'Pregunta no válida: el mensaje nombra el campo incorrecto.',
@@ -186,16 +187,16 @@ export const openApiEs: Readonly<Record<string, string>> = {
     'Estados que se incluyen, separados por comas (por ejemplo `ended,abandoned`). Los valores desconocidos se ignoran; si no hay ningún valor conocido, se devuelven todas las partidas.',
   "Parties de l'espace.": 'Partidas del espacio de trabajo.',
   "Lire le rapport d'une partie": 'Leer el informe de una partida',
-  "Rend le rapport complet de la partie : la partie, les statistiques de chaque question du quiz et le classement des joueurs.\n\nLes nuages de mots et les sondages n'ont pas de bonne réponse : leurs statistiques sont dans `wordcloud` et `poll`, et ils ne comptent pas dans les réponses des joueurs.":
-    'Devuelve el informe completo de la partida: la partida, las estadísticas de cada pregunta del quiz y la clasificación de los jugadores.\n\nLas nubes de palabras y las encuestas no tienen respuesta correcta: sus estadísticas están en `wordcloud` y `poll`, y no cuentan en las respuestas de los jugadores.',
+  "Rend le rapport complet de la partie : la partie, les statistiques de chaque question du quiz et le classement des joueurs.\n\nLes nuages de mots, les sondages et les questions de la salle n'ont pas de bonne réponse : leurs statistiques sont dans `wordcloud`, `poll` et `qna`, et ils ne comptent pas dans les réponses des joueurs.":
+    'Devuelve el informe completo de la partida: la partida, las estadísticas de cada pregunta del quiz y la clasificación de los jugadores.\n\nLas nubes de palabras, las encuestas y las preguntas del público no tienen respuesta correcta: sus estadísticas están en `wordcloud`, `poll` y `qna`, y no cuentan en las respuestas de los jugadores.',
   'Identifiant de la partie (champ `id` de la liste des parties).':
     'Identificador de la partida (campo `id` de la lista de partidas).',
   'Rapport de la partie.': 'Informe de la partida.',
   "Partie introuvable : elle n'existe pas, elle est dans un autre espace, ou un autre membre l'a animée alors que la clé est celle d'un simple membre.":
     'Partida no encontrada: no existe, está en otro espacio de trabajo, o su anfitrión fue otro miembro y la clave es la de un simple miembro.',
   'Exporter le rapport en CSV': 'Exportar el informe a CSV',
-  "Rend le rapport de la partie dans un fichier CSV : les scores des joueurs, puis les statistiques par question, puis une section par nuage de mots et par sondage. Le séparateur est la virgule. Les titres des sections et des colonnes sont en français par défaut, en anglais ou en espagnol avec le paramètre `lang` ou l'en-tête `Accept-Language` ; le contenu saisi par l'hôte et les joueurs n'est jamais traduit.\n\nLe fichier est en UTF-8 et commence par une marque d'ordre des octets, pour que les tableurs en lisent bien les accents.":
-    'Devuelve el informe de la partida en un archivo CSV: las puntuaciones de los jugadores, luego las estadísticas por pregunta y, por último, una sección por cada nube de palabras y por cada encuesta. El separador es la coma. Los títulos de las secciones y de las columnas están en francés por defecto, o en inglés o en español con el parámetro `lang` o la cabecera `Accept-Language`; el contenido introducido por el anfitrión y los jugadores nunca se traduce.\n\nEl archivo está en UTF-8 y empieza por una marca de orden de bytes, para que los programas de hojas de cálculo lean bien los acentos.',
+  "Rend le rapport de la partie dans un fichier CSV : les scores des joueurs, puis les statistiques par question, puis une section par nuage de mots, par sondage et par étape de questions de la salle. Le séparateur est la virgule. Les titres des sections et des colonnes sont en français par défaut, en anglais ou en espagnol avec le paramètre `lang` ou l'en-tête `Accept-Language` ; le contenu saisi par l'hôte et les joueurs n'est jamais traduit.\n\nLe fichier est en UTF-8 et commence par une marque d'ordre des octets, pour que les tableurs en lisent bien les accents.":
+    'Devuelve el informe de la partida en un archivo CSV: las puntuaciones de los jugadores, luego las estadísticas por pregunta y, por último, una sección por cada nube de palabras, por cada encuesta y por cada etapa de preguntas del público. El separador es la coma. Los títulos de las secciones y de las columnas están en francés por defecto, o en inglés o en español con el parámetro `lang` o la cabecera `Accept-Language`; el contenido introducido por el anfitrión y los jugadores nunca se traduce.\n\nEl archivo está en UTF-8 y empieza por una marca de orden de bytes, para que los programas de hojas de cálculo lean bien los acentos.',
   "Langue des titres des sections et des colonnes. Sans ce paramètre, celle de l'en-tête `Accept-Language`, puis le français.":
     'Idioma de los títulos de las secciones y de las columnas. Sin este parámetro, el de la cabecera `Accept-Language` y, en su defecto, el francés.',
   'Le rapport, en fichier CSV.': 'El informe, en un archivo CSV.',
@@ -295,8 +296,8 @@ export const openApiEs: Readonly<Record<string, string>> = {
   'Nouvelle description ; `null` la retire.': 'Nueva descripción; `null` la quita.',
   'Image de couverture : une adresse `http` ou `https`, ou un chemin relatif comme celui que rend `POST /api/media`. `null` la retire.':
     'Imagen de portada: una dirección `http` o `https`, o una ruta relativa como la que devuelve `POST /api/media`. `null` la quita.',
-  '`mcq` : choix multiples, `truefalse` : vrai ou faux, `text` : réponse libre, `slider` : curseur, `wordcloud` : nuage de mots, `poll` : sondage.':
-    '`mcq`: opción múltiple, `truefalse`: verdadero o falso, `text`: respuesta libre, `slider`: deslizador, `wordcloud`: nube de palabras, `poll`: encuesta.',
+  '`mcq` : choix multiples, `truefalse` : vrai ou faux, `text` : réponse libre, `slider` : curseur, `wordcloud` : nuage de mots, `poll` : sondage, `qna` : questions de la salle.':
+    '`mcq`: opción múltiple, `truefalse`: verdadero o falso, `text`: respuesta libre, `slider`: deslizador, `wordcloud`: nube de palabras, `poll`: encuesta, `qna`: preguntas del público.',
   'Question à choix multiples : de 2 à 6 options, dont au moins une correcte. Le joueur choisit une option, et sa réponse est juste si cette option est correcte.':
     'Pregunta de opción múltiple: de 2 a 6 opciones, de las que al menos una es correcta. El jugador elige una opción, y su respuesta es correcta si esa opción lo es.',
   "Options proposées aux joueurs, dans l'ordre d'affichage. Au moins une doit être correcte.":
@@ -317,6 +318,14 @@ export const openApiEs: Readonly<Record<string, string>> = {
     'Nube de palabras: los jugadores proponen palabras, sin respuesta correcta ni puntos. El contenido es un objeto vacío.',
   'Sondage : de 2 à 6 options, sans bonne réponse ni points.':
     'Encuesta: de 2 a 6 opciones, sin respuesta correcta ni puntos.',
+  "Questions de la salle : les joueurs proposent des textes (200 caractères au plus, 3 par joueur et 500 par partie), l'animateur prépare la liste, puis les joueurs votent pour 3 propositions au plus ; sans bonne réponse ni points. Le `timeLimit` de la question est la durée de la saisie. Tous les champs du contenu sont facultatifs : un objet vide donne les valeurs par défaut.":
+    'Preguntas del público: los jugadores proponen textos (200 caracteres como máximo, 3 por jugador y 500 por partida), el anfitrión prepara la lista y luego los jugadores votan hasta 3 propuestas; sin respuesta correcta ni puntos. El `timeLimit` de la pregunta es la duración de la fase de propuestas. Todos los campos del contenido son opcionales: un objeto vacío da los valores por defecto.',
+  "`validated` : une proposition ne s'affiche qu'une fois retenue par l'animateur. `direct` : elle s'affiche dès son arrivée, et l'animateur peut la retirer. Par défaut `validated`.":
+    '`validated`: una propuesta solo se muestra cuando el anfitrión la ha aceptado. `direct`: se muestra en cuanto llega, y el anfitrión puede retirarla. Por defecto, `validated`.',
+  "Vrai pour que rien ne relie une proposition à son auteur une fois l'étape terminée ; faux pour afficher le pseudo de l'auteur à côté de sa proposition, dans la partie, le rapport et l'export. Par défaut vrai.":
+    'Verdadero para que nada vincule una propuesta con su autor una vez terminada la etapa; falso para mostrar el apodo del autor junto a su propuesta, durante la partida, en el informe y en la exportación. Por defecto, verdadero.',
+  'Durée du vote, en secondes, de 10 à 600. Par défaut 60.':
+    'Duración de la votación, en segundos, de 10 a 600. Por defecto, 60.',
   "Options proposées aux joueurs, dans l'ordre d'affichage.":
     'Opciones propuestas a los jugadores, en el orden en que se muestran.',
   'Vrai pour autoriser plusieurs choix par joueur.': 'Verdadero para permitir varias opciones por jugador.',
@@ -392,12 +401,12 @@ export const openApiEs: Readonly<Record<string, string>> = {
   'Début de la partie, ou `null`.': 'Inicio de la partida, o `null`.',
   "Statistiques de chaque question du quiz, dans l'ordre du quiz, y compris sans réponse.":
     'Estadísticas de cada pregunta del quiz, en el orden del quiz, incluidas las preguntas sin respuestas.',
-  'Réponses données ; pour un sondage, le nombre de votants.':
-    'Respuestas dadas; en una encuesta, el número de votantes.',
-  'Réponses justes ; `null` pour un nuage de mots ou un sondage.':
-    'Respuestas correctas; `null` en una nube de palabras o una encuesta.',
-  'Temps de réponse moyen en millisecondes ; `null` sans réponse, et pour un nuage de mots ou un sondage.':
-    'Tiempo medio de respuesta en milisegundos; `null` si no hay respuestas, y en una nube de palabras o una encuesta.',
+  'Réponses données ; pour un sondage, le nombre de votants ; 0 pour des questions de la salle, dont les votants sont dans `qna`.':
+    'Respuestas dadas; en una encuesta, el número de votantes; 0 en las preguntas del público, cuyos votantes están en `qna`.',
+  'Réponses justes ; `null` pour un nuage de mots, un sondage ou des questions de la salle.':
+    'Respuestas correctas; `null` en una nube de palabras, una encuesta o preguntas del público.',
+  'Temps de réponse moyen en millisecondes ; `null` sans réponse, et pour un nuage de mots, un sondage ou des questions de la salle.':
+    'Tiempo medio de respuesta en milisegundos; `null` si no hay respuestas, y en una nube de palabras, una encuesta o preguntas del público.',
   'Pour un nuage de mots, les mots proposés ; `null` pour les autres types.':
     'En una nube de palabras, las palabras propuestas; `null` en los demás tipos.',
   'Joueurs ayant proposé un mot.': 'Jugadores que han propuesto una palabra.',
@@ -406,16 +415,26 @@ export const openApiEs: Readonly<Record<string, string>> = {
     'Palabras agrupadas, de la más frecuente a la menos frecuente.',
   'Pour un sondage, la répartition des votes ; `null` pour les autres types.':
     'En una encuesta, el reparto de los votos; `null` en los demás tipos.',
+  'Pour des questions de la salle, le classement des propositions retenues ; `null` pour les autres types. Une étape passée sans vote rend des compteurs à 0 et une liste vide.':
+    'En las preguntas del público, la clasificación de las propuestas aceptadas; `null` en los demás tipos. Una etapa saltada sin votación devuelve contadores a 0 y una lista vacía.',
+  "Propositions reçues pendant la saisie, y compris celles que l'animateur a retirées.":
+    'Propuestas recibidas durante la fase de propuestas, incluidas las que el anfitrión retiró.',
+  "Vrai si l'étape était anonyme : aucun pseudo n'est alors rendu.":
+    'Verdadero si la etapa era anónima: en ese caso no se devuelve ningún apodo.',
+  "Propositions retenues pour le vote, de la plus votée à la moins votée, à égalité dans leur ordre d'arrivée. Les propositions retirées ne sont pas conservées.":
+    'Propuestas aceptadas para la votación, de la más votada a la menos votada, y en caso de empate por orden de llegada. Las propuestas retiradas no se conservan.',
+  'Rang, à partir de 1.': 'Posición, empezando por 1.',
+  "Pseudo de l'auteur, ou `null` si l'étape était anonyme.": 'Apodo del autor, o `null` si la etapa era anónima.',
   'Joueurs ayant voté.': 'Jugadores que han votado.',
   'Vrai si plusieurs choix étaient permis.': 'Verdadero si se permitían varias opciones.',
   'Joueurs, du meilleur score au moins bon.': 'Jugadores, de la mejor puntuación a la peor.',
   'Identifiant du joueur dans la partie.': 'Identificador del jugador en la partida.',
   'Pseudo choisi par le joueur.': 'Apodo elegido por el jugador.',
   'Score final.': 'Puntuación final.',
-  'Réponses justes, hors nuages de mots et sondages.':
-    'Respuestas correctas, sin contar las nubes de palabras ni las encuestas.',
-  'Réponses données, hors nuages de mots et sondages.':
-    'Respuestas dadas, sin contar las nubes de palabras ni las encuestas.',
+  'Réponses justes, hors nuages de mots, sondages et questions de la salle.':
+    'Respuestas correctas, sin contar las nubes de palabras, las encuestas ni las preguntas del público.',
+  'Réponses données, hors nuages de mots, sondages et questions de la salle.':
+    'Respuestas dadas, sin contar las nubes de palabras, las encuestas ni las preguntas del público.',
   "Date d'arrivée dans l'espace.": 'Fecha de incorporación al espacio de trabajo.',
   'Nouveau rôle.': 'Nuevo rol.',
   "Identifiant de l'invitation.": 'Identificador de la invitación.',

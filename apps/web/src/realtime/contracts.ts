@@ -73,6 +73,64 @@ export interface PollView {
   options: { label: string; votes: number }[]
 }
 
+export type QnaStep = 'collect' | 'prepare' | 'vote' | 'ranking'
+export type QnaDecision = 'pending' | 'kept' | 'removed'
+
+/** Payload de `qna:host` (animateur seulement) : toutes les propositions et leur état. */
+export interface QnaHostView {
+  questionId: string
+  step: QnaStep
+  moderation: 'direct' | 'validated'
+  anonymous: boolean
+  received: number
+  voters: number
+  total: number
+  keptCount: number
+  cursor: number
+  items: { id: string; text: string; nickname: string | null; decision: QnaDecision; votes?: number }[]
+}
+
+/** Payload de `qna:screen` (grand écran seulement) : `items` reste vide en mode validé avant
+ * l'ouverture du vote. */
+export interface QnaScreenView {
+  questionId: string
+  step: QnaStep
+  received: number
+  voters: number
+  total: number
+  cursor: number
+  items: { id: string; text: string; nickname: string | null; votes?: number }[]
+}
+
+/** Payload de `qna:step` (toute la partie, à chaque changement d'étape) : `items` n'est rempli
+ * que pendant le vote. */
+export interface QnaStepView {
+  questionId: string
+  step: QnaStep
+  items: { id: string; text: string }[]
+  maxVotes: number
+}
+
+/** Payload de `qna:me` : envoyé à un seul joueur, à l'arrivée ou à la reconnexion. */
+export interface QnaPlayerMe {
+  questionId: string
+  mine: string[]
+  voted: boolean
+}
+
+/** Ack de `player:qnaSubmit`. */
+export interface QnaSubmitResult {
+  accepted: boolean
+  reason?: string
+  mine?: string[]
+}
+
+/** Ack de `player:qnaVote`. */
+export interface QnaVoteResult {
+  accepted: boolean
+  reason?: string
+}
+
 /** Diffusé quand l'hôte relance une partie depuis le podium (une variante par rôle). */
 export type SessionRelaunchedView =
   | { role: 'player'; pin: string; playerId: string; joinToken: string; nickname: string }

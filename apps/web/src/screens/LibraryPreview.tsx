@@ -23,6 +23,8 @@ export function typeLabel(type: string): string {
       return t('Nuage de mots')
     case 'poll':
       return t('Sondage')
+    case 'qna':
+      return t('Questions de la salle')
     default:
       return type
   }

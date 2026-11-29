@@ -90,7 +90,7 @@ describe('document OpenAPI : forme et cohérence interne', () => {
     // Version du contrat décrit par docs/api.md, pas celle de l'application.
     expect(API_VERSION).toMatch(/^\d+\.\d+\.\d+$/)
     expect(document.info.version).toBe(API_VERSION)
-    expect(document.info.version).toBe('1.0.0')
+    expect(document.info.version).toBe('1.1.0')
     expect(document.info.title.length).toBeGreaterThan(0)
     expect(document.info.description).toContain('77 requêtes par minute')
     expect(document.info.description).toContain(`{"error": "${INTERNAL_ERROR_MESSAGE}"}`)
@@ -225,6 +225,8 @@ describe('document OpenAPI : forme et cohérence interne', () => {
     const content = { $ref: '#/components/schemas/ContenuDeQuestion' }
     expect(validator.errors(content, { correct: true })).toBeNull()
     expect(validator.errors(content, { correct: true, options: [] })).not.toBeNull()
+    // Un objet vide est un contenu valide de nuage de mots comme de questions de la salle.
+    expect(validator.errors(content, {})).toBeNull()
     expect(() => validator.errors({ type: 'string', exemple: 'x' }, 'x')).toThrow()
   })
 
@@ -269,7 +271,7 @@ describe('document OpenAPI : forme et cohérence interne', () => {
     const variants = document.components.schemas.NouvelleQuestion?.oneOf as { title?: string }[]
     expect(variants).toHaveLength(types.length)
     for (const variant of variants) expect(variant.title?.length).toBeGreaterThan(0)
-    const contents = document.components.schemas.ContenuDeQuestion?.oneOf as { $ref: string }[]
+    const contents = document.components.schemas.ContenuDeQuestion?.anyOf as { $ref: string }[]
     expect(contents).toHaveLength(types.length)
     for (const content of contents) {
       expect((resolvePointer(content.$ref) as { title?: string }).title?.length, content.$ref).toBeGreaterThan(0)

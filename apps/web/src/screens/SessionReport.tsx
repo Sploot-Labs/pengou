@@ -126,6 +126,41 @@ function PollSummary({ poll }: { poll: NonNullable<SessionReportQuestion['poll']
   )
 }
 
+/** Questions de la salle : participation puis propositions classées (pseudo seulement si non anonyme).
+ * Une étape sans résultat n'affiche aucun compteur à zéro. */
+function QnaSummary({ qna }: { qna: NonNullable<SessionReportQuestion['qna']> }) {
+  if (qna.received === 0 && qna.voters === 0 && qna.items.length === 0) {
+    return <p style={{ margin: 0 }}>{t('Aucune proposition')}</p>
+  }
+  return (
+    <>
+      <span>
+        {t('Questions de la salle, {contributions}, {voters}', {
+          contributions: tp(qna.received, '{n} contribution', '{n} contributions'),
+          voters: tp(qna.voters, '{n} votant', '{n} votants'),
+        })}
+      </span>
+      {qna.items.length === 0 ? (
+        <p style={{ margin: 0 }}>{t('Aucune proposition')}</p>
+      ) : (
+        <ol style={{ margin: 0, paddingLeft: 'var(--space-4)' }}>
+          {qna.items.map((it) => (
+            <li key={it.rank}>
+              {!qna.anonymous && it.nickname
+                ? t('{text} ({votes}), {nickname}', {
+                    text: it.text,
+                    votes: tp(it.votes, '{n} vote', '{n} votes'),
+                    nickname: it.nickname,
+                  })
+                : t('{text} ({votes})', { text: it.text, votes: tp(it.votes, '{n} vote', '{n} votes') })}
+            </li>
+          ))}
+        </ol>
+      )}
+    </>
+  )
+}
+
 export function SessionReport() {
   const { lang } = useT()
   // Guaranteed present by the matching route (`/sessions/:sessionId`).
@@ -206,7 +241,7 @@ export function SessionReport() {
   // "most missed" would be inventing a problem that doesn't exist. Ties (two
   // questions sharing the worst rate) are ALL flagged, not an arbitrary one.
   const answeredRates = questions
-    .filter((q) => q.wordcloud === null && q.poll === null)
+    .filter((q) => q.wordcloud === null && q.poll === null && q.qna === null)
     .map((q) => successRate(q.correctCount, q.answerCount))
     .filter((rate): rate is number => rate !== null)
   const worstRate = answeredRates.length > 0 ? Math.min(...answeredRates) : null
@@ -319,7 +354,8 @@ export function SessionReport() {
                 <tbody>
                   {questions.map((q) => {
                     const rate = successRate(q.correctCount, q.answerCount)
-                    const isWorst = highlightWorst && q.wordcloud === null && q.poll === null && rate === worstRate
+                    const isWorst =
+                      highlightWorst && q.wordcloud === null && q.poll === null && q.qna === null && rate === worstRate
                     return (
                       <tr key={q.questionId}>
                         <td>{q.orderIndex + 1}</td>
@@ -336,6 +372,8 @@ export function SessionReport() {
                             wordcloudSummary(q.wordcloud)
                           ) : q.poll !== null ? (
                             <PollSummary poll={q.poll} />
+                          ) : q.qna !== null ? (
+                            <QnaSummary qna={q.qna} />
                           ) : rate === null ? (
                             t('(aucune réponse)')
                           ) : (

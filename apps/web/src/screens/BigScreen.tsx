@@ -19,10 +19,13 @@ import type {
   PodiumPayload,
   PollView,
   RankingEntry,
+  QnaScreenView,
+  QnaStepView,
   ReadingView,
   SessionRelaunchedView,
   WordcloudView,
 } from '../realtime/contracts'
+import { BigQna } from '../ui/qna/BigQna'
 import { BigWordCloud } from '../ui/wordcloud/BigWordCloud'
 import { wordcloudSummary } from '../ui/WordCloud'
 import { hardReload } from '../realtime/hardReload'
@@ -49,7 +52,7 @@ import { t, tp as tpNow } from '../i18n/t'
 
 interface QuestionShowPayload {
   id: string
-  type: QuestionKind
+  type: QuestionKind | 'qna'
   prompt: string
   timeLimit: number
   payload: unknown
@@ -156,6 +159,9 @@ function BigScreenInner() {
   const [remaining, setRemaining] = useState<number | null>(null)
   const [progressAnswered, setProgressAnswered] = useState(0)
   const [wordcloud, setWordcloud] = useState<WordcloudView | null>(null)
+  const [qna, setQna] = useState<QnaScreenView | null>(null)
+  // Dernière étape annoncée par `qna:step` : sert à effacer le chrono de l'étape précédente.
+  const qnaStepRef = useRef<QnaStepView['step'] | null>(null)
 
   const [revealPayload, setRevealPayload] = useState<RevealPayload | null>(null)
   const [ranking, setRanking] = useState<RankingEntry[]>([])
@@ -268,6 +274,8 @@ function BigScreenInner() {
       // Le nuage n'est effacé que si la question change (le serveur rejoue `question:show`
       // puis `wordcloud:update` à la reconnexion de la même question).
       setWordcloud((prev) => (prev && prev.questionId === view.id ? prev : null))
+      setQna((prev) => (prev && prev.questionId === view.id ? prev : null))
+      qnaStepRef.current = null
       // Reset volontaire (contrairement à HostLive, qui garde le dernier
       // classement connu pour son aside) : sert de garde pour l'effet de
       // bascule auto reveal→scoreboard ci-dessous (voir REVEAL_HOLD_MS) — il
@@ -288,6 +296,22 @@ function BigScreenInner() {
 
     const offWordcloud = on<WordcloudView>('wordcloud:update', (v) => {
       setWordcloud(v)
+    })
+
+    // Le serveur émet `qna:step`, puis `timer`, puis `qna:screen` à l'entrée d'une étape : le chrono de
+    // l'étape précédente ne doit pas survivre en attendant le sien. Au premier `qna:step` (arrivée ou
+    // reconnexion, où `timer` précède), on le garde.
+    const offQnaStep = on<QnaStepView>('qna:step', (v) => {
+      const previous = qnaStepRef.current
+      if (previous !== null && previous !== v.step) {
+        setTimer(null)
+        setRemaining(null)
+      }
+      qnaStepRef.current = v.step
+    })
+
+    const offQnaScreen = on<QnaScreenView>('qna:screen', (v) => {
+      setQna(v)
     })
 
     const offReveal = on<RevealPayload>('question:reveal', (r) => {
@@ -333,6 +357,8 @@ function BigScreenInner() {
       offTimer()
       offProgress()
       offWordcloud()
+      offQnaStep()
+      offQnaScreen()
       offReveal()
       offScoreboard()
       offPodium()
@@ -490,11 +516,18 @@ function BigScreenInner() {
       ? revealPayload.poll
       : null
   const rows =
-    phase === 'reveal' && question && revealPayload
+    phase === 'reveal' && question && question.type !== 'qna' && revealPayload
       ? poll
         ? pollRows(poll)
         : buildDistributionRows(question.type, revealPayload.correct, revealPayload.distribution)
       : null
+  // Vue des propositions de la salle : seulement si elle porte sur la question affichée.
+  const qnaLive = question?.type === 'qna' && phase === 'question'
+  const qnaView = qna && question && qna.questionId === question.id ? qna : null
+  // En saisie, BigQna remplace le rappel d'adhésion par sa propre ligne (adresse et code).
+  const qnaCollecting = qnaLive && (qnaView?.step ?? 'collect') === 'collect'
+  // Le chrono n'existe qu'en saisie et en vote : jamais en préparation ni en classement.
+  const qnaTimed = qnaLive && remaining !== null && (qnaView?.step === 'collect' || qnaView?.step === 'vote')
   // Question nuage en cours ou en révélation : rendue par un sous-arbre unique (voir plus bas).
   const cloudLive = question?.type === 'wordcloud' && (phase === 'question' || phase === 'reveal')
   const maxCount = rows && rows.length > 0 ? Math.max(1, ...rows.map((r) => r.count)) : 1
@@ -637,17 +670,18 @@ function BigScreenInner() {
           {t('Connexion perdue, reconnexion…')}
         </p>
       )}
-      {(phase === 'reading' || phase === 'question' || phase === 'reveal' || phase === 'scoreboard') && (
-        <div className="big-join-reminder">
-          {t('Rejoignez sur')} <strong>{window.location.host}</strong>
-          {pin && (
-            <>
-              {', '}
-              {t('code banquise')} <strong>{pin}</strong>
-            </>
-          )}
-        </div>
-      )}
+      {(phase === 'reading' || phase === 'question' || phase === 'reveal' || phase === 'scoreboard') &&
+        !qnaCollecting && (
+          <div className="big-join-reminder">
+            {t('Rejoignez sur')} <strong>{window.location.host}</strong>
+            {pin && (
+              <>
+                {', '}
+                {t('code banquise')} <strong>{pin}</strong>
+              </>
+            )}
+          </div>
+        )}
 
       <PhaseTransition phaseKey={cloudLive ? `cloud-live-${question?.id}` : phase} className="big-phase-layer">
         {phase === 'lobby' && (
@@ -758,7 +792,18 @@ function BigScreenInner() {
           </div>
         )}
 
-        {phase === 'question' && question && !cloudLive && (
+        {qnaLive && question && (
+          <div className="big-live big-live--qna">
+            {qnaTimed && timer && (
+              <div className="big-qna__timer">
+                <TimerRing remainingSeconds={remaining} totalSeconds={timer.timeLimit} size={112} large />
+              </div>
+            )}
+            <BigQna prompt={question.prompt} view={qnaView} pin={pin ?? ''} />
+          </div>
+        )}
+
+        {phase === 'question' && question && !cloudLive && !qnaLive && (
           <div className="big-live" ref={fitRef}>
             <div className="big-live__header">
               <span className="host-badge">{t('Question en cours')}</span>

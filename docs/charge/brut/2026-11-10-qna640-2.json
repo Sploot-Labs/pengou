@@ -1,0 +1,94 @@
+{
+  "libelle": "qna640-2",
+  "horodatage": "2026-11-10T13-27-56-868Z",
+  "cible": "http://localhost:3000",
+  "parametres": {
+    "joueurs": 640,
+    "parties": 1,
+    "questions": 1,
+    "cadence": 25,
+    "processus": 7,
+    "docker": "pengou-charge-qna",
+    "qna": true
+  },
+  "parties": [
+    {
+      "pin": "102061",
+      "sessionId": "ca8c9212-6b1e-43e0-9942-cf779e5f0473",
+      "rejoints": 640,
+      "reponsesAcceptees": 1140,
+      "propositionsAcceptees": 500,
+      "votesAcceptes": 640
+    }
+  ],
+  "joueurs": {
+    "tentes": 640,
+    "rejoints": 640,
+    "refus": {}
+  },
+  "latences": {
+    "join": {
+      "n": 640,
+      "p50": 18.6,
+      "p95": 58.2,
+      "p99": 97.3,
+      "max": 126.3
+    },
+    "reponse": {
+      "n": 1140,
+      "p50": 3,
+      "p95": 5.7,
+      "p99": 9.6,
+      "max": 15.6
+    },
+    "diffusion": {
+      "n": 1,
+      "p50": 170,
+      "p95": 170,
+      "p99": 170,
+      "max": 170
+    },
+    "diffusionPremiereMs": 170
+  },
+  "erreurs": {
+    "ackTimeout": 0,
+    "reponseRefusee": 0,
+    "connexion": 0
+  },
+  "propositionsRefuseesPlafond": 140,
+  "deconnexions": 0,
+  "horlogeIncoherente": 0,
+  "generateur": {
+    "lagP99MaxMs": 21.9
+  },
+  "serveur": {
+    "lagP99MaxMs": 68.3,
+    "lagP95Ms": 67.5,
+    "secondesLagAuDessus": 0,
+    "rssMaxMo": 297.6,
+    "heapMaxMo": 103.9,
+    "cpuMoyenPct": 38.9,
+    "cpuMaxPct": 84.1,
+    "echantillons": 35
+  },
+  "docker": {
+    "pengou-charge-qna-app-1": {
+      "cpuMaxPct": 64.1,
+      "memMaxMo": 254.4
+    },
+    "pengou-charge-qna-db-1": {
+      "cpuMaxPct": 25.98,
+      "memMaxMo": 82.6
+    }
+  },
+  "criteres": {
+    "rejointTous": true,
+    "zeroDeconnexion": true,
+    "zeroErreur": true,
+    "toutesReponses": true,
+    "reponseP95": true,
+    "diffusionP95": true,
+    "lagServeurP99": true
+  },
+  "verdict": "reussi"
+}

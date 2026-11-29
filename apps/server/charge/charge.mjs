@@ -3,7 +3,7 @@
 // parties question par question puis agrège les mesures côté client dans un résumé JSON.
 //
 // Usage : pnpm --filter @splootlabs/server charge -- [--cible URL] [--joueurs N] [--parties N]
-//   [--questions N] [--cadence N] [--processus N] [--libelle TEXTE] [--json CHEMIN] [--docker PROJET]
+//   [--questions N] [--cadence N] [--qna] [--processus N] [--libelle TEXTE] [--json CHEMIN] [--docker PROJET]
 import { fork } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -17,6 +17,10 @@ const ACK_HOTE_MAX_MS = 10_000
 const PAUSE_ENTRE_QUESTIONS_MS = 1000
 const DELAI_DEMARRAGE_MS = 2000
 const PLAGE_REPONSE_MS = [500, 3000]
+// Questions de la salle : plafond de propositions par partie (QNA_MAX_TOTAL de @splootlabs/quiz) et
+// attente maximale, côté animateur, des propositions puis des votes.
+const QNA_MAX_TOTAL = 500
+const QNA_ATTENTE_MAX_MS = 20_000
 const PERIODE_METRIQUES_MS = 1000
 const PERIODE_DOCKER_MS = 5000
 
@@ -37,6 +41,7 @@ function lireOptions() {
       libelle: { type: 'string' },
       json: { type: 'string' },
       docker: { type: 'string' },
+      qna: { type: 'boolean', default: false },
     },
   })
   const entier = (nom, texte) => {
@@ -49,7 +54,8 @@ function lireOptions() {
   }
   const joueurs = entier('joueurs', values.joueurs)
   const parties = entier('parties', values.parties)
-  const questions = entier('questions', values.questions)
+  // Le scénario des questions de la salle ne joue qu'une question de ce type.
+  const questions = values.qna ? 1 : entier('questions', values.questions)
   const cadence = Number(values.cadence)
   if (!Number.isFinite(cadence) || cadence <= 0) {
     console.error(`Option --cadence invalide : nombre strictement positif attendu (reçu « ${values.cadence} »).`)
@@ -70,6 +76,7 @@ function lireOptions() {
     libelle: values.libelle ?? `${parties}x${joueurs}`,
     json: values.json,
     docker: values.docker,
+    qna: values.qna,
   }
 }
 
@@ -88,6 +95,7 @@ const parametresPassage = () => ({
   cadence: opts.cadence,
   processus: opts.processus,
   docker: opts.docker ?? null,
+  qna: opts.qna,
 })
 
 const horodatage = new Date().toISOString().replace(/[:.]/g, '-')
@@ -149,6 +157,20 @@ async function preparerQuiz() {
     headers: entetes,
     body: JSON.stringify({ title: `Test de charge ${opts.libelle}` }),
   })
+  if (opts.qna) {
+    await api(`/api/quizzes/${quiz.id}/questions`, {
+      method: 'POST',
+      headers: entetes,
+      body: JSON.stringify({
+        type: 'qna',
+        prompt: 'Vos propositions ?',
+        timeLimit: 30,
+        readingTime: 0,
+        payload: { moderation: 'direct', anonymous: true, voteTimeLimit: 30 },
+      }),
+    })
+    return { cookie, quizId: quiz.id }
+  }
   for (let i = 1; i <= opts.questions; i++) {
     await api(`/api/quizzes/${quiz.id}/questions`, {
       method: 'POST',
@@ -189,6 +211,33 @@ async function jouerPartie(partie, t0ParCle) {
     await reveal
     await sleep(PAUSE_ENTRE_QUESTIONS_MS)
   }
+  const podium = attendre(partie.socket, 'podium', REVEAL_MAX_MS)
+  await demander(partie.socket, 'host:next', {})
+  await podium
+}
+
+/**
+ * Questions de la salle : saisie simultanée, puis liste de 40 propositions de 200 caractères envoyée
+ * une fois à toute la salle, puis votes. `rejoints` sert à savoir quand la saisie et le vote sont finis.
+ * `t0ParCle` reçoit l'instant de l'ouverture du vote, début de la diffusion de la liste.
+ */
+async function jouerPartieQna(partie, rejoints, t0ParCle) {
+  let vue = null
+  partie.socket.on('qna:host', (v) => {
+    vue = v
+  })
+  const jusqua = async (condition) => {
+    const fin = Date.now() + QNA_ATTENTE_MAX_MS + PLAGE_REPONSE_MS[1]
+    while (Date.now() < fin && !condition(vue)) await sleep(250)
+  }
+  await demander(partie.socket, 'host:start', {})
+  await jusqua((v) => (v?.received ?? 0) >= Math.min(rejoints, QNA_MAX_TOTAL))
+  await demander(partie.socket, 'host:qnaCloseCollect', {})
+  await demander(partie.socket, 'host:qnaKeepFirst', {})
+  t0ParCle.set(`${partie.pin}:0`, Date.now())
+  await demander(partie.socket, 'host:qnaOpenVote', {})
+  await jusqua((v) => v?.step === 'vote' && v.voters >= rejoints)
+  await demander(partie.socket, 'host:qnaCloseVote', {})
   const podium = attendre(partie.socket, 'podium', REVEAL_MAX_MS)
   await demander(partie.socket, 'host:next', {})
   await podium
@@ -250,7 +299,14 @@ async function main() {
   const echantillonDocker = opts.docker ? echantillonnerDocker(opts.docker, PERIODE_DOCKER_MS) : null
   const debutEpochMs = Date.now() + DELAI_DEMARRAGE_MS
   enfants.forEach((enfant, i) => {
-    enfant.send({ type: 'demarrer', cible: opts.cible, debutEpochMs, joueurs: lots[i], reponseMs: PLAGE_REPONSE_MS })
+    enfant.send({
+      type: 'demarrer',
+      cible: opts.cible,
+      debutEpochMs,
+      joueurs: lots[i],
+      reponseMs: PLAGE_REPONSE_MS,
+      qna: opts.qna,
+    })
   })
 
   const rejointsParPin = {}
@@ -264,7 +320,11 @@ async function main() {
 
   const t0ParCle = new Map()
   const resultats = collecter(enfants, 'resultat')
-  await Promise.all(parties.map((partie) => jouerPartie(partie, t0ParCle)))
+  await Promise.all(
+    parties.map((partie) =>
+      opts.qna ? jouerPartieQna(partie, rejointsParPin[partie.pin] ?? 0, t0ParCle) : jouerPartie(partie, t0ParCle),
+    ),
+  )
   const serveur = await echantillonServeur.arreter()
   const docker = echantillonDocker ? await echantillonDocker.arreter() : null
   for (const enfant of enfants) enfant.send({ type: 'terminer' })
@@ -274,6 +334,9 @@ async function main() {
   const joinMs = recus.flatMap((r) => r.joinMs)
   const reponseMs = recus.flatMap((r) => r.reponseMs)
   const acceptesParPin = {}
+  const propositionsParPin = {}
+  const votesParPin = {}
+  let plafondAtteint = 0
   const erreurs = { ackTimeout: 0, reponseRefusee: 0, connexion: 0 }
   let deconnexions = 0
   let lagP99MaxMs = 0
@@ -281,6 +344,9 @@ async function main() {
   let horlogeIncoherente = 0
   for (const r of recus) {
     additionner(acceptesParPin, r.acceptesParPin)
+    additionner(propositionsParPin, r.propositionsParPin)
+    additionner(votesParPin, r.votesParPin)
+    plafondAtteint += r.plafondAtteint
     additionner(erreurs, r.erreurs)
     deconnexions += r.deconnexions
     lagP99MaxMs = Math.max(lagP99MaxMs, r.lagP99Ms)
@@ -315,10 +381,14 @@ async function main() {
       sessionId: p.sessionId,
       rejoints: rejointsParPin[p.pin] ?? 0,
       reponsesAcceptees: acceptesParPin[p.pin] ?? 0,
+      ...(opts.qna
+        ? { propositionsAcceptees: propositionsParPin[p.pin] ?? 0, votesAcceptes: votesParPin[p.pin] ?? 0 }
+        : {}),
     })),
     joueurs: { tentes: total, rejoints, refus },
     latences,
     erreurs,
+    ...(opts.qna ? { propositionsRefuseesPlafond: plafondAtteint } : {}),
     deconnexions,
     horlogeIncoherente,
     generateur: { lagP99MaxMs: Math.round(lagP99MaxMs * 10) / 10 },
@@ -352,6 +422,7 @@ async function main() {
       `connexion ${erreurs.connexion}. Horloge incohérente : ${horlogeIncoherente}. ` +
       `Lag p99 du générateur : ${resume.generateur.lagP99MaxMs} ms.`,
   )
+  if (opts.qna) console.log(`Propositions refusées au plafond de ${QNA_MAX_TOTAL} : ${plafondAtteint}.`)
   if (Object.keys(refus).length > 0) console.log(`Refus au join : ${JSON.stringify(refus)}.`)
   console.log(
     `Critères : ${Object.entries(criteres)

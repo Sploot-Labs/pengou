@@ -33,6 +33,12 @@ export interface SessionReportQuestion {
   avgTimeMs: number | null
   wordcloud: { participants: number; totalWords: number; words: { text: string; count: number }[] } | null
   poll: { voters: number; multiple: boolean; options: { label: string; votes: number }[] } | null
+  qna: {
+    received: number
+    voters: number
+    anonymous: boolean
+    items: { rank: number; text: string; votes: number; nickname: string | null }[]
+  } | null
 }
 
 export interface SessionReportPlayer {

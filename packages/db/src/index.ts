@@ -102,6 +102,7 @@ export {
   type SessionSummary,
   type SessionReport,
 } from './repos/reports.js'
+export { saveQnaResult, listQnaResults, type QnaResultItem } from './repos/qna.js'
 export { syncLibrary, normalizeSearch } from './repos/library-sync.js'
 export { countSignupsBySourceAndWeek, type SignupsBySourceRow } from './repos/signups.js'
 export {

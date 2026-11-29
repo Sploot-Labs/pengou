@@ -6,11 +6,13 @@ import {
   NOT_HOST_ACK_CODE,
   type PodiumPayload,
   type PollView,
+  type QnaHostView,
   type RankingEntry,
   type ReadingView,
   type WordcloudView,
 } from '../realtime/contracts'
 import { hasAckCode } from '../realtime/ackError'
+import { HostQna } from '../ui/qna/HostQna'
 import { WordCloud, wordcloudSummary } from '../ui/WordCloud'
 import { QuestionImage } from '../ui/QuestionImage'
 import { listQuizzes, type QuizListItem } from '../api/quizzes'
@@ -41,7 +43,7 @@ import { PAGE_LOAD_ID } from '../realtime/pageLoad'
  * avant `question:reveal`). */
 interface QuestionShowPayload {
   id: string
-  type: QuestionKind
+  type: QuestionKind | 'qna'
   prompt: string
   timeLimit: number
   payload: unknown
@@ -215,6 +217,7 @@ export function HostLive() {
   const [progressAnswered, setProgressAnswered] = useState(0)
   const [respondedAnnouncement, setRespondedAnnouncement] = useState('')
   const [wordcloud, setWordcloud] = useState<WordcloudView | null>(null)
+  const [qnaView, setQnaView] = useState<QnaHostView | null>(null)
 
   const [revealPayload, setRevealPayload] = useState<RevealPayload | null>(null)
   const [ranking, setRanking] = useState<RankingEntry[]>([])
@@ -319,12 +322,24 @@ export function HostLive() {
       skipRequestedRef.current = false
       // Effacé seulement si la question change (rejeu de `question:show` à la reconnexion).
       setWordcloud((prev) => (prev && prev.questionId === view.id ? prev : null))
+      setQnaView((prev) => (prev && prev.questionId === view.id ? prev : null))
       setAutoNextAt(null)
       setPhase('question')
     })
 
     const offWordcloud = on<WordcloudView>('wordcloud:update', (v) => {
       setWordcloud(v)
+    })
+
+    const offQna = on<QnaHostView>('qna:host', (v) => {
+      setQnaView(v)
+    })
+
+    // Le serveur annonce chaque étape avant son chrono (`qna:step`, puis `timer`) : l'ancien
+    // compte à rebours ne survit donc pas au changement d'étape.
+    const offQnaStep = on('qna:step', () => {
+      setTimer(null)
+      setRemaining(null)
     })
 
     const offTimer = on<TimerPayload>('timer', (t) => {
@@ -410,6 +425,8 @@ export function HostLive() {
       offTimer()
       offProgress()
       offWordcloud()
+      offQna()
+      offQnaStep()
       offReveal()
       offScoreboard()
       offPodium()
@@ -499,9 +516,11 @@ export function HostLive() {
     return () => window.clearTimeout(timeout)
   }, [phase, players])
 
-  // Annonce debouncée du compteur de réponses (question uniquement).
+  // Annonce debouncée du compteur de réponses (question uniquement). L'étape `qna` a ses propres
+  // compteurs annoncés par `HostQna` : personne n'y « répond ».
+  const announcesAnswers = phase === 'question' && question?.type !== 'qna'
   useEffect(() => {
-    if (phase !== 'question') return
+    if (!announcesAnswers) return
     const timeout = window.setTimeout(() => {
       setRespondedAnnouncement(
         tpNow(progressAnswered, '{n} sur {total} a répondu.', '{n} sur {total} ont répondu.', {
@@ -510,7 +529,7 @@ export function HostLive() {
       )
     }, 700)
     return () => window.clearTimeout(timeout)
-  }, [phase, progressAnswered, players.length])
+  }, [announcesAnswers, progressAnswered, players.length])
 
   useEffect(() => {
     if (phase === 'podium') podiumHeadingRef.current?.focus()
@@ -731,7 +750,7 @@ export function HostLive() {
       ? revealPayload.poll
       : null
   const rows =
-    phase === 'reveal' && question && revealPayload
+    phase === 'reveal' && question && question.type !== 'qna' && revealPayload
       ? poll
         ? pollRows(poll)
         : buildDistributionRows(question.type, revealPayload.correct, revealPayload.distribution)
@@ -744,6 +763,10 @@ export function HostLive() {
       : question?.type === 'poll'
         ? t('Sondage clos.')
         : t('Réponse révélée : {answer}', { answer: revealedAnswerText })
+
+  // Le chrono de l'étape ne vaut qu'en saisie et en vote ; ailleurs, un ancien `timer` reste muet.
+  const qnaStep = question?.type === 'qna' && qnaView?.questionId === question.id ? qnaView.step : null
+  const qnaTimerVisible = qnaStep === 'collect' || qnaStep === 'vote'
 
   function renderWordcloud() {
     // Un nuage d'une autre question (course entre événements) n'est jamais affiché.
@@ -1077,11 +1100,20 @@ export function HostLive() {
                   <h2 ref={phaseHeadingRef} tabIndex={-1}>
                     {question.prompt}
                   </h2>
-                  <TimerRing
-                    remainingSeconds={remaining ?? question.timeLimit}
-                    totalSeconds={question.timeLimit}
-                    size={72}
-                  />
+                  {question.type !== 'qna' && (
+                    <TimerRing
+                      remainingSeconds={remaining ?? question.timeLimit}
+                      totalSeconds={question.timeLimit}
+                      size={72}
+                    />
+                  )}
+                  {qnaTimerVisible && timer && (
+                    <TimerRing
+                      remainingSeconds={remaining ?? timer.timeLimit}
+                      totalSeconds={timer.timeLimit}
+                      size={72}
+                    />
+                  )}
                 </div>
                 <QuestionImage key={question.media ?? ''} src={question.media} alt={question.mediaAlt} variant="host" />
 
@@ -1089,7 +1121,7 @@ export function HostLive() {
                   <p className="hostlive-progress">{t('Plusieurs réponses possibles')}</p>
                 )}
 
-                {question.type !== 'wordcloud' && (
+                {question.type !== 'wordcloud' && question.type !== 'qna' && (
                   <p className="hostlive-progress" aria-hidden="true">
                     {tp(progressAnswered, '{n} / {total} a répondu', '{n} / {total} ont répondu', {
                       total: formatNumber(players.length),
@@ -1102,42 +1134,52 @@ export function HostLive() {
 
                 {question.type === 'wordcloud' && renderWordcloud()}
 
-                <div className="hostlive-controls">
-                  <Button variant="primary" type="button" disabled={actionPending} onClick={revealAnswer}>
-                    {question.type === 'wordcloud'
-                      ? t('Clore le nuage')
-                      : question.type === 'poll'
-                        ? t('Clore le sondage')
-                        : t('Révéler la réponse')}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    type="button"
-                    disabled={actionPending}
-                    onClick={() => {
-                      // Honnêteté : pour une question notée, `host:skip` est un ALIAS serveur de
-                      // `host:reveal` (voir `doReveal`, game-gateway.ts) — il diffuse
-                      // `question:reveal` à TOUTE la room comme un reveal normal ; seul
-                      // `skipRequestedRef` (ci-dessus) empêche CET écran hôte de basculer sur la
-                      // vue révélation. Les joueurs et le grand écran, eux, voient la réponse. Pour
-                      // une question non notée (sondage, nuage), le serveur n'émet ni révélation ni
-                      // classement et enchaîne directement : le message le dit tel quel.
-                      if (
-                        window.confirm(
-                          scored
-                            ? t(
-                                'Révéler la réponse et passer directement au classement ? La réponse sera affichée aux joueurs et au grand écran.',
-                              )
-                            : t('Passer directement à la suite, sans afficher les résultats ?'),
-                        )
-                      ) {
-                        skipQuestion(scored)
-                      }
-                    }}
-                  >
-                    {t('Passer')}
-                  </Button>
-                </div>
+                {question.type === 'qna' && (
+                  <HostQna
+                    view={qnaView && qnaView.questionId === question.id ? qnaView : null}
+                    run={(event, payload) => void runHostAction(event, payload)}
+                    pending={actionPending}
+                  />
+                )}
+
+                {question.type !== 'qna' && (
+                  <div className="hostlive-controls">
+                    <Button variant="primary" type="button" disabled={actionPending} onClick={revealAnswer}>
+                      {question.type === 'wordcloud'
+                        ? t('Clore le nuage')
+                        : question.type === 'poll'
+                          ? t('Clore le sondage')
+                          : t('Révéler la réponse')}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      type="button"
+                      disabled={actionPending}
+                      onClick={() => {
+                        // Honnêteté : pour une question notée, `host:skip` est un ALIAS serveur de
+                        // `host:reveal` (voir `doReveal`, game-gateway.ts) — il diffuse
+                        // `question:reveal` à TOUTE la room comme un reveal normal ; seul
+                        // `skipRequestedRef` (ci-dessus) empêche CET écran hôte de basculer sur la
+                        // vue révélation. Les joueurs et le grand écran, eux, voient la réponse. Pour
+                        // une question non notée (sondage, nuage), le serveur n'émet ni révélation ni
+                        // classement et enchaîne directement : le message le dit tel quel.
+                        if (
+                          window.confirm(
+                            scored
+                              ? t(
+                                  'Révéler la réponse et passer directement au classement ? La réponse sera affichée aux joueurs et au grand écran.',
+                                )
+                              : t('Passer directement à la suite, sans afficher les résultats ?'),
+                          )
+                        ) {
+                          skipQuestion(scored)
+                        }
+                      }}
+                    >
+                      {t('Passer')}
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
 

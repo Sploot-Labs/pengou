@@ -17,7 +17,7 @@ function cpuConteneur(docker, suffixe) {
 
 /** Ligne d'historique d'un passage ; un résumé interrompu donne des mesures à null. */
 export function ligneHistorique(resume, contexte, essai, coherence) {
-  const { joueurs, parties, cadence, questions } = resume.parametres
+  const { joueurs, parties, cadence, questions, qna } = resume.parametres
   const latences = resume.latences ?? {}
   const serveur = resume.serveur ?? {}
   return {
@@ -28,7 +28,8 @@ export function ligneHistorique(resume, contexte, essai, coherence) {
     machine: contexte.machine,
     libelle: resume.libelle,
     essai,
-    cle: `${parties}x${joueurs}@${cadence}`,
+    // Le scénario des questions de la salle ne se compare pas au palier du même effectif.
+    cle: `${parties}x${joueurs}@${cadence}${qna ? ':qna' : ''}`,
     joueurs,
     parties,
     cadence,

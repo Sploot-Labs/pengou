@@ -162,6 +162,7 @@ describe('/mcp', () => {
           ['slider', true],
           ['wordcloud', false],
           ['poll', false],
+          ['qna', false],
         ])
         for (const entry of context.questionTypes) {
           expect(entry.payloadSchema.type).toBe('object')

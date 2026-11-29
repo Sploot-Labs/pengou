@@ -17,7 +17,8 @@ import { SCENARIOS } from './scenarios.mjs'
 
 const RACINE = fileURLToPath(new URL('../../../', import.meta.url))
 const CIBLE = 'http://localhost:3000'
-const PROJET = 'pengou-charge'
+// PENGOU_CHARGE_PROJET permet de jouer la campagne sur une pile à part, sans toucher à `pengou-charge`.
+const PROJET = process.env.PENGOU_CHARGE_PROJET || 'pengou-charge'
 const COMPOSE = ['compose', '-p', PROJET, '-f', join(RACINE, 'docker-compose.charge.yml')]
 const HISTORIQUE = join(RACINE, 'docs', 'charge', 'historique.jsonl')
 const QUESTIONS = 10
@@ -141,7 +142,8 @@ function lancerCharge(passage, libelle, cheminJson) {
     '--cadence',
     String(passage.cadence),
     '--questions',
-    String(QUESTIONS),
+    String(passage.qna ? 1 : QUESTIONS),
+    ...(passage.qna ? ['--qna'] : []),
     '--libelle',
     libelle,
     '--json',
@@ -162,8 +164,9 @@ function lancerCharge(passage, libelle, cheminJson) {
         parametres: {
           joueurs: passage.joueurs,
           parties: passage.parties,
-          questions: QUESTIONS,
+          questions: passage.qna ? 1 : QUESTIONS,
           cadence: passage.cadence,
+          ...(passage.qna ? { qna: true } : {}),
         },
         verdict: 'interrompu',
         erreur: `charge.mjs arrêté sans résumé (code ${code})`,
@@ -172,10 +175,14 @@ function lancerCharge(passage, libelle, cheminJson) {
   })
 }
 
-async function comptesBase(sessionId) {
-  const requete =
-    `select (select count(*) from session_player where session_id = '${sessionId}'), ` +
-    `(select count(*) from answer_record where session_id = '${sessionId}')`
+async function comptesBase(sessionId, qna) {
+  // Questions de la salle : rien dans answer_record, le résultat est une ligne de qna_result.
+  const requete = qna
+    ? `select (select count(*) from session_player where session_id = '${sessionId}'), ` +
+      `(select coalesce(sum(received), -1) from qna_result where session_id = '${sessionId}'), ` +
+      `(select coalesce(sum(voters), -1) from qna_result where session_id = '${sessionId}')`
+    : `select (select count(*) from session_player where session_id = '${sessionId}'), ` +
+      `(select count(*) from answer_record where session_id = '${sessionId}')`
   const { code, sortie } = await capturer('docker', [
     ...COMPOSE,
     'exec',
@@ -190,8 +197,8 @@ async function comptesBase(sessionId) {
     requete,
   ])
   if (code !== 0) return null
-  const [joueurs, reponses] = sortie.trim().split('|').map(Number)
-  return { joueurs, reponses }
+  const [joueurs, reponses, votants] = sortie.trim().split('|').map(Number)
+  return { joueurs, reponses, votants }
 }
 
 /**
@@ -204,9 +211,14 @@ async function verifierCoherence(resume) {
   for (;;) {
     let concorde = true
     for (const partie of resume.parties) {
-      const comptes = await comptesBase(partie.sessionId)
-      if (!comptes || comptes.joueurs !== partie.rejoints || comptes.reponses !== partie.reponsesAcceptees)
-        concorde = false
+      const qna = resume.parametres?.qna === true
+      const comptes = await comptesBase(partie.sessionId, qna)
+      if (!comptes || comptes.joueurs !== partie.rejoints) concorde = false
+      else if (qna) {
+        // Une proposition acceptée est conservée au résultat, un vote accepté compte un votant.
+        if (comptes.reponses !== partie.propositionsAcceptees || comptes.votants !== partie.votesAcceptes)
+          concorde = false
+      } else if (comptes.reponses !== partie.reponsesAcceptees) concorde = false
     }
     if (concorde) return true
     if (Date.now() >= fin) return false

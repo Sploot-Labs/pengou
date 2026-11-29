@@ -10,6 +10,10 @@ import { isKickedError } from '../realtime/ackError'
 import { useGameSocket } from '../realtime/useGameSocket'
 import {
   INVALID_ANSWER_ACK_CODE,
+  type QnaPlayerMe,
+  type QnaStepView,
+  type QnaSubmitResult,
+  type QnaVoteResult,
   type RankingEntry,
   type ReadingView,
   type SessionRelaunchedView,
@@ -17,6 +21,7 @@ import {
 import { ClosingView } from './Podium'
 import { placeOrdinal } from './placeOrdinal'
 import { PlayerPoll } from './PlayerPoll'
+import { PlayerQna } from './PlayerQna'
 import { PlayerWordcloud, type WordcloudAck } from './PlayerWordcloud'
 import { AnswerShape, AnswerTile, Logo, SoundToggle, TimerPill } from '../ui'
 import { QuestionImage } from '../ui/QuestionImage'
@@ -33,7 +38,7 @@ import { QuestionImage } from '../ui/QuestionImage'
 /* Contrat serveur (types locaux — pas de mock)                        */
 /* ------------------------------------------------------------------ */
 
-type QuestionKind = 'mcq' | 'truefalse' | 'text' | 'slider' | 'wordcloud' | 'poll'
+type QuestionKind = 'mcq' | 'truefalse' | 'text' | 'slider' | 'wordcloud' | 'poll' | 'qna'
 
 /** `question:show` — projection anti-triche : jamais de bonne réponse.
  * `index`/`total` sont positionnels (numéro de question), ajoutés à la
@@ -66,6 +71,9 @@ interface McqShowPayload {
 interface PollShowPayload {
   options: { label: string }[]
   multiple: boolean
+}
+interface QnaShowPayload {
+  anonymous: boolean
 }
 interface SliderShowPayload {
   min: number
@@ -247,6 +255,12 @@ export function PlayerLive() {
   const [sliderTouched, setSliderTouched] = useState(false)
   const [pollSelection, setPollSelection] = useState<number[]>([])
 
+  // Étape de propositions : aucun `qna:step` reçu veut dire « saisie ». Les deux états sont remis à
+  // zéro à chaque `question:show`, puis réécrits par les événements individuels de la reconnexion.
+  const [qnaStep, setQnaStep] = useState<QnaStepView | null>(null)
+  const [qnaMe, setQnaMe] = useState<QnaPlayerMe | null>(null)
+  const qnaStepRef = useRef<QnaStepView | null>(null)
+
   // Vérité serveur sur LA réponse effectivement comptabilisée pour cette
   // manche — distincte des valeurs capturées ci-dessus, qui ne reflètent que
   // ce que le joueur a cliqué/tapé localement. `evaluation()`/`renderRecap()`
@@ -283,6 +297,7 @@ export function PlayerLive() {
       case 'slider':
         return sliderTouched
       case 'wordcloud':
+      case 'qna':
         return true
       case 'poll':
         return answerAccepted
@@ -296,6 +311,18 @@ export function PlayerLive() {
     sound.unlock()
     cue('answer.submit')
     return emitAck<WordcloudAck>('player:answer', { answer: { word } })
+  }
+
+  async function submitQna(text: string): Promise<QnaSubmitResult> {
+    sound.unlock()
+    cue('answer.submit')
+    return emitAck<QnaSubmitResult>('player:qnaSubmit', { text })
+  }
+
+  async function voteQna(itemIds: string[]): Promise<QnaVoteResult> {
+    sound.unlock()
+    cue('answer.submit')
+    return emitAck<QnaVoteResult>('player:qnaVote', { itemIds })
   }
 
   /**
@@ -443,6 +470,9 @@ export function PlayerLive() {
       // la manche PRÉCÉDENTE qui traîne pendant la lecture (résultat/score
       // affiché par erreur, tuiles de la question d'avant, etc.).
       setQuestion(null)
+      qnaStepRef.current = null
+      setQnaStep(null)
+      setQnaMe(null)
       setTimer(null)
       setRemaining(null)
       setRevealPayload(null)
@@ -455,6 +485,9 @@ export function PlayerLive() {
 
     const offShow = on<QuestionShowPayload>('question:show', (view) => {
       setQuestion(view)
+      qnaStepRef.current = null
+      setQnaStep(null)
+      setQnaMe(null)
       setReading(null)
       setTimer(null)
       setRemaining(null)
@@ -475,6 +508,23 @@ export function PlayerLive() {
 
     const offTimer = on<TimerPayload>('timer', (t) => {
       setTimer(t)
+    })
+
+    // Le serveur émet `qna:step` puis `timer` à l'entrée d'une étape : un chrono de l'étape
+    // précédente ne doit pas survivre en attendant le sien. Au premier `qna:step` (arrivée ou
+    // reconnexion, où `timer` précède), on le garde.
+    const offQnaStep = on<QnaStepView>('qna:step', (view) => {
+      const previous = qnaStepRef.current
+      if (previous && previous.step !== view.step) {
+        setTimer(null)
+        setRemaining(null)
+      }
+      qnaStepRef.current = view
+      setQnaStep(view)
+    })
+
+    const offQnaMe = on<QnaPlayerMe>('qna:me', (view) => {
+      setQnaMe(view)
     })
 
     const offReveal = on<RevealPayload>('question:reveal', (r) => {
@@ -523,6 +573,8 @@ export function PlayerLive() {
       offReading()
       offShow()
       offTimer()
+      offQnaStep()
+      offQnaMe()
       offReveal()
       offScoreboard()
       offPodium()
@@ -582,10 +634,10 @@ export function PlayerLive() {
   // comme un envoi (mais `hasSubmission()` restera faux → message « temps
   // écoulé »).
   useEffect(() => {
-    if (phase === 'question' && remaining === 0) {
+    if (phase === 'question' && remaining === 0 && question?.type !== 'qna') {
       setPhase('answered')
     }
-  }, [phase, remaining])
+  }, [phase, remaining, question])
 
   // WCAG 2.4.3 : la soumission désactive le contrôle de réponse focalisé, le
   // focus tomberait sur <body>. Le déplacer vers le message de confirmation
@@ -652,7 +704,7 @@ export function PlayerLive() {
   ).split('\u0000')
 
   const answeredMessage =
-    question?.type === 'wordcloud'
+    question?.type === 'wordcloud' || question?.type === 'qna'
       ? t('Temps écoulé, merci pour tes idées')
       : question?.type === 'poll'
         ? answerAccepted
@@ -687,6 +739,7 @@ export function PlayerLive() {
         return evaluateSlider(revealPayload.correct as SliderCorrect, effectiveSliderValue)
       case 'wordcloud':
       case 'poll':
+      case 'qna':
         return null
     }
   }
@@ -782,6 +835,7 @@ export function PlayerLive() {
       }
       case 'wordcloud':
       case 'poll':
+      case 'qna':
         return null
     }
   }
@@ -825,8 +879,14 @@ export function PlayerLive() {
   // `question:show`) ; absent → on n'affiche pas de numéro (jamais inventé).
   const qShownIndex = typeof question?.index === 'number' ? question.index + 1 : null
   const qTotal = typeof question?.total === 'number' ? question.total : null
+  // Le chrono d'une étape de propositions n'existe qu'en saisie et en vote, et vient du `timer` serveur.
+  const qnaCountdown =
+    question?.type === 'qna' &&
+    timer !== null &&
+    (qnaStep === null || qnaStep.step === 'collect' || qnaStep.step === 'vote')
+  const timeTotal = question?.type === 'qna' ? (timer?.timeLimit ?? question.timeLimit) : (question?.timeLimit ?? 0)
   // Barre de progression = fraction de temps restant (donnée réelle du chrono).
-  const timeFraction = question ? Math.max(0, Math.min(1, (remaining ?? question.timeLimit) / question.timeLimit)) : 0
+  const timeFraction = question && timeTotal > 0 ? Math.max(0, Math.min(1, (remaining ?? timeTotal) / timeTotal)) : 0
   const kicker =
     question?.type === 'truefalse'
       ? t('Vrai ou faux')
@@ -941,11 +1001,15 @@ export function PlayerLive() {
                 </>
               )}
             </span>
-            <TimerPill remainingSeconds={remaining ?? question.timeLimit} totalSeconds={question.timeLimit} />
+            {(question.type !== 'qna' || qnaCountdown) && (
+              <TimerPill remainingSeconds={remaining ?? timeTotal} totalSeconds={timeTotal} />
+            )}
           </div>
-          <div className="player-qbar" aria-hidden="true">
-            <div className="player-qbar__fill" style={{ width: `${timeFraction * 100}%` }} />
-          </div>
+          {(question.type !== 'qna' || qnaCountdown) && (
+            <div className="player-qbar" aria-hidden="true">
+              <div className="player-qbar__fill" style={{ width: `${timeFraction * 100}%` }} />
+            </div>
+          )}
 
           {kicker && <span className="player-qtag">{kicker}</span>}
           <h1 className="player-question__prompt" tabIndex={-1} ref={promptRef}>
@@ -1003,6 +1067,17 @@ export function PlayerLive() {
 
           {question.type === 'wordcloud' && (
             <PlayerWordcloud key={question.id} disabled={phase === 'answered'} submit={submitWord} />
+          )}
+
+          {question.type === 'qna' && (
+            <PlayerQna
+              key={question.id}
+              anonymous={(question.payload as QnaShowPayload).anonymous === true}
+              stepView={qnaStep}
+              me={qnaMe}
+              submit={submitQna}
+              vote={voteQna}
+            />
           )}
 
           {question.type === 'poll' && (
@@ -1150,6 +1225,17 @@ export function PlayerLive() {
         </div>
       )}
 
+      {phase === 'result' && question?.type === 'qna' && (
+        <div className="player-verdict player-verdict--timeout" role="status">
+          <div className="player-verdict__spacer" />
+          <h1 className="player-verdict__title" ref={resultHeadingRef} tabIndex={-1}>
+            {t('Merci !')}
+          </h1>
+          <p className="player-verdict__sub">{t('La suite arrive…')}</p>
+          <div className="player-verdict__spacer" />
+        </div>
+      )}
+
       {phase === 'result' && question?.type === 'poll' && (
         <div className="player-verdict player-verdict--timeout" role="status">
           <div className="player-verdict__spacer" />
@@ -1161,23 +1247,27 @@ export function PlayerLive() {
         </div>
       )}
 
-      {phase === 'result' && !evalResult && question?.type !== 'wordcloud' && question?.type !== 'poll' && (
-        // Rejoindre en pleine question (Plan 06 review, finding #2) : le serveur ne rejoue
-        // `question:show` que sur `player:reconnect`, jamais sur `player:join` — un joueur qui
-        // rejoint APRÈS le début d'une question a donc `question === null` quand
-        // `question:reveal` fait passer la phase à 'result' juste après. `evaluation()` retourne
-        // alors `null` (elle a besoin de `question` pour interpréter `revealPayload.correct`) :
-        // sans ce repli explicite, l'écran resterait entièrement vide jusqu'à la question
-        // suivante. Repli honnête plutôt qu'un rendu fabriqué à partir de rien.
-        <div className="player-verdict player-verdict--timeout" role="status">
-          <div className="player-verdict__spacer" />
-          <h1 className="player-verdict__title" ref={resultHeadingRef} tabIndex={-1}>
-            {t('Résultat indisponible')}
-          </h1>
-          <p className="player-verdict__sub">{t('La question suivante arrive…')}</p>
-          <div className="player-verdict__spacer" />
-        </div>
-      )}
+      {phase === 'result' &&
+        !evalResult &&
+        question?.type !== 'wordcloud' &&
+        question?.type !== 'poll' &&
+        question?.type !== 'qna' && (
+          // Rejoindre en pleine question (Plan 06 review, finding #2) : le serveur ne rejoue
+          // `question:show` que sur `player:reconnect`, jamais sur `player:join` — un joueur qui
+          // rejoint APRÈS le début d'une question a donc `question === null` quand
+          // `question:reveal` fait passer la phase à 'result' juste après. `evaluation()` retourne
+          // alors `null` (elle a besoin de `question` pour interpréter `revealPayload.correct`) :
+          // sans ce repli explicite, l'écran resterait entièrement vide jusqu'à la question
+          // suivante. Repli honnête plutôt qu'un rendu fabriqué à partir de rien.
+          <div className="player-verdict player-verdict--timeout" role="status">
+            <div className="player-verdict__spacer" />
+            <h1 className="player-verdict__title" ref={resultHeadingRef} tabIndex={-1}>
+              {t('Résultat indisponible')}
+            </h1>
+            <p className="player-verdict__sub">{t('La question suivante arrive…')}</p>
+            <div className="player-verdict__spacer" />
+          </div>
+        )}
 
       {phase === 'result' &&
         evalResult &&

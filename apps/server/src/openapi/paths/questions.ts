@@ -15,6 +15,7 @@ const NEW_QUESTIONS: Record<QuestionType, { prompt: string; timeLimit: number }>
   slider: { prompt: 'En quelle année a eu lieu la première Coupe du monde de football ?', timeLimit: 30 },
   wordcloud: { prompt: 'Un mot pour décrire votre lundi matin', timeLimit: 45 },
   poll: { prompt: 'Quel jour pour la prochaine réunion ?', timeLimit: 20 },
+  qna: { prompt: 'Vos questions pour le comité de direction', timeLimit: 180 },
 }
 
 /** Corps de modification d'exemple, par type de la question visée. */
@@ -35,6 +36,7 @@ const UPDATES: Record<QuestionType, unknown> = {
   slider: { payload: { min: 1920, max: 1940, correct: 1930 } },
   wordcloud: { prompt: 'Un mot pour décrire votre vendredi soir' },
   poll: { payload: { options: [{ label: 'Mardi' }, { label: 'Jeudi' }, { label: 'Vendredi' }], multiple: true } },
+  qna: { payload: { moderation: 'direct', anonymous: false, voteTimeLimit: 90 } },
 }
 
 const byType = (value: (type: QuestionType) => unknown): Record<string, Example> =>

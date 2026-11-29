@@ -84,6 +84,7 @@ export const openApiEn: Readonly<Record<string, string>> = {
   Curseur: 'Slider',
   'Nuage de mots': 'Word cloud',
   Sondage: 'Poll',
+  'Questions de la salle': 'Audience questions',
   'Question ajoutée.': 'Question added.',
   'Question invalide : le message nomme le champ en défaut.':
     'Invalid question: the message names the offending field.',
@@ -185,15 +186,15 @@ export const openApiEn: Readonly<Record<string, string>> = {
     'Statuses to include, separated by commas (for example `ended,abandoned`). Unknown values are ignored; with no known value, all games are returned.',
   "Parties de l'espace.": 'Games in the workspace.',
   "Lire le rapport d'une partie": 'Get a game report',
-  "Rend le rapport complet de la partie : la partie, les statistiques de chaque question du quiz et le classement des joueurs.\n\nLes nuages de mots et les sondages n'ont pas de bonne réponse : leurs statistiques sont dans `wordcloud` et `poll`, et ils ne comptent pas dans les réponses des joueurs.":
-    "Returns the full report for the game: the game itself, the statistics for each question in the quiz and the player ranking.\n\nWord clouds and polls have no correct answer: their statistics are in `wordcloud` and `poll`, and they are not counted in the players' answers.",
+  "Rend le rapport complet de la partie : la partie, les statistiques de chaque question du quiz et le classement des joueurs.\n\nLes nuages de mots, les sondages et les questions de la salle n'ont pas de bonne réponse : leurs statistiques sont dans `wordcloud`, `poll` et `qna`, et ils ne comptent pas dans les réponses des joueurs.":
+    "Returns the full report for the game: the game itself, the statistics for each question in the quiz and the player ranking.\n\nWord clouds, polls and audience questions have no correct answer: their statistics are in `wordcloud`, `poll` and `qna`, and they are not counted in the players' answers.",
   'Identifiant de la partie (champ `id` de la liste des parties).': 'Game ID (the `id` field from the list of games).',
   'Rapport de la partie.': 'The game report.',
   "Partie introuvable : elle n'existe pas, elle est dans un autre espace, ou un autre membre l'a animée alors que la clé est celle d'un simple membre.":
     'Game not found: it does not exist, it is in another workspace, or another member hosted it while the key belongs to a regular member.',
   'Exporter le rapport en CSV': 'Export the report as CSV',
-  "Rend le rapport de la partie dans un fichier CSV : les scores des joueurs, puis les statistiques par question, puis une section par nuage de mots et par sondage. Le séparateur est la virgule. Les titres des sections et des colonnes sont en français par défaut, en anglais ou en espagnol avec le paramètre `lang` ou l'en-tête `Accept-Language` ; le contenu saisi par l'hôte et les joueurs n'est jamais traduit.\n\nLe fichier est en UTF-8 et commence par une marque d'ordre des octets, pour que les tableurs en lisent bien les accents.":
-    "Returns the game report as a CSV file: the players' scores, then the statistics per question, then one section per word cloud and per poll. The separator is a comma. Section and column headings are in French by default, or in English or Spanish with the `lang` parameter or the `Accept-Language` header; content entered by the host and the players is never translated.\n\nThe file is encoded in UTF-8 and starts with a byte order mark, so that spreadsheet applications read accented characters correctly.",
+  "Rend le rapport de la partie dans un fichier CSV : les scores des joueurs, puis les statistiques par question, puis une section par nuage de mots, par sondage et par étape de questions de la salle. Le séparateur est la virgule. Les titres des sections et des colonnes sont en français par défaut, en anglais ou en espagnol avec le paramètre `lang` ou l'en-tête `Accept-Language` ; le contenu saisi par l'hôte et les joueurs n'est jamais traduit.\n\nLe fichier est en UTF-8 et commence par une marque d'ordre des octets, pour que les tableurs en lisent bien les accents.":
+    "Returns the game report as a CSV file: the players' scores, then the statistics per question, then one section per word cloud, per poll and per audience questions step. The separator is a comma. Section and column headings are in French by default, or in English or Spanish with the `lang` parameter or the `Accept-Language` header; content entered by the host and the players is never translated.\n\nThe file is encoded in UTF-8 and starts with a byte order mark, so that spreadsheet applications read accented characters correctly.",
   "Langue des titres des sections et des colonnes. Sans ce paramètre, celle de l'en-tête `Accept-Language`, puis le français.":
     'Language of the section and column headings. Without this parameter, the language of the `Accept-Language` header is used, falling back to French.',
   'Le rapport, en fichier CSV.': 'The report, as a CSV file.',
@@ -290,8 +291,8 @@ export const openApiEn: Readonly<Record<string, string>> = {
   'Nouvelle description ; `null` la retire.': 'New description; `null` removes it.',
   'Image de couverture : une adresse `http` ou `https`, ou un chemin relatif comme celui que rend `POST /api/media`. `null` la retire.':
     'Cover image: an `http` or `https` URL, or a relative path such as the one returned by `POST /api/media`. `null` removes it.',
-  '`mcq` : choix multiples, `truefalse` : vrai ou faux, `text` : réponse libre, `slider` : curseur, `wordcloud` : nuage de mots, `poll` : sondage.':
-    '`mcq`: multiple choice, `truefalse`: true or false, `text`: free text answer, `slider`: slider, `wordcloud`: word cloud, `poll`: poll.',
+  '`mcq` : choix multiples, `truefalse` : vrai ou faux, `text` : réponse libre, `slider` : curseur, `wordcloud` : nuage de mots, `poll` : sondage, `qna` : questions de la salle.':
+    '`mcq`: multiple choice, `truefalse`: true or false, `text`: free text answer, `slider`: slider, `wordcloud`: word cloud, `poll`: poll, `qna`: audience questions.',
   'Question à choix multiples : de 2 à 6 options, dont au moins une correcte. Le joueur choisit une option, et sa réponse est juste si cette option est correcte.':
     'Multiple choice question: 2 to 6 options, at least one of them correct. The player picks one option, and the answer is right if that option is correct.',
   "Options proposées aux joueurs, dans l'ordre d'affichage. Au moins une doit être correcte.":
@@ -312,6 +313,14 @@ export const openApiEn: Readonly<Record<string, string>> = {
     'Word cloud: players submit words, with no correct answer and no points. The content is an empty object.',
   'Sondage : de 2 à 6 options, sans bonne réponse ni points.':
     'Poll: 2 to 6 options, with no correct answer and no points.',
+  "Questions de la salle : les joueurs proposent des textes (200 caractères au plus, 3 par joueur et 500 par partie), l'animateur prépare la liste, puis les joueurs votent pour 3 propositions au plus ; sans bonne réponse ni points. Le `timeLimit` de la question est la durée de la saisie. Tous les champs du contenu sont facultatifs : un objet vide donne les valeurs par défaut.":
+    "Audience questions: players submit texts (200 characters at most, 3 per player and 500 per game), the host prepares the list, then players vote for up to 3 submissions; with no correct answer and no points. The question's `timeLimit` is the duration of the submission phase. Every field of the content is optional: an empty object gives the default values.",
+  "`validated` : une proposition ne s'affiche qu'une fois retenue par l'animateur. `direct` : elle s'affiche dès son arrivée, et l'animateur peut la retirer. Par défaut `validated`.":
+    '`validated`: a submission is only displayed once the host has kept it. `direct`: it is displayed as soon as it arrives, and the host can remove it. Defaults to `validated`.',
+  "Vrai pour que rien ne relie une proposition à son auteur une fois l'étape terminée ; faux pour afficher le pseudo de l'auteur à côté de sa proposition, dans la partie, le rapport et l'export. Par défaut vrai.":
+    "True so that nothing links a submission to its author once the step is over; false to display the author's nickname next to the submission, during the game, in the report and in the export. Defaults to true.",
+  'Durée du vote, en secondes, de 10 à 600. Par défaut 60.':
+    'Duration of the vote, in seconds, from 10 to 600. Defaults to 60.',
   "Options proposées aux joueurs, dans l'ordre d'affichage.": 'Options offered to players, in display order.',
   'Vrai pour autoriser plusieurs choix par joueur.': 'True to allow several choices per player.',
   "Contenu propre au type de la question, tel qu'un corps de requête l'envoie. Les champs inconnus y sont refusés par le schéma (le serveur, lui, les ignore).":
@@ -384,12 +393,12 @@ export const openApiEn: Readonly<Record<string, string>> = {
   'Début de la partie, ou `null`.': 'Start of the game, or `null`.',
   "Statistiques de chaque question du quiz, dans l'ordre du quiz, y compris sans réponse.":
     'Statistics for each question in the quiz, in quiz order, including questions that received no answers.',
-  'Réponses données ; pour un sondage, le nombre de votants.':
-    'Number of answers given; for a poll, the number of voters.',
-  'Réponses justes ; `null` pour un nuage de mots ou un sondage.':
-    'Number of correct answers; `null` for a word cloud or a poll.',
-  'Temps de réponse moyen en millisecondes ; `null` sans réponse, et pour un nuage de mots ou un sondage.':
-    'Average answer time in milliseconds; `null` when there are no answers, and for a word cloud or a poll.',
+  'Réponses données ; pour un sondage, le nombre de votants ; 0 pour des questions de la salle, dont les votants sont dans `qna`.':
+    'Number of answers given; for a poll, the number of voters; 0 for audience questions, whose voters are in `qna`.',
+  'Réponses justes ; `null` pour un nuage de mots, un sondage ou des questions de la salle.':
+    'Number of correct answers; `null` for a word cloud, a poll or audience questions.',
+  'Temps de réponse moyen en millisecondes ; `null` sans réponse, et pour un nuage de mots, un sondage ou des questions de la salle.':
+    'Average answer time in milliseconds; `null` when there are no answers, and for a word cloud, a poll or audience questions.',
   'Pour un nuage de mots, les mots proposés ; `null` pour les autres types.':
     'For a word cloud, the words submitted; `null` for other types.',
   'Joueurs ayant proposé un mot.': 'Number of players who submitted a word.',
@@ -397,14 +406,27 @@ export const openApiEn: Readonly<Record<string, string>> = {
   'Mots regroupés, du plus fréquent au moins fréquent.': 'Grouped words, from most to least frequent.',
   'Pour un sondage, la répartition des votes ; `null` pour les autres types.':
     'For a poll, the breakdown of votes; `null` for other types.',
+  'Pour des questions de la salle, le classement des propositions retenues ; `null` pour les autres types. Une étape passée sans vote rend des compteurs à 0 et une liste vide.':
+    'For audience questions, the ranking of the submissions kept for the vote; `null` for the other types. A step skipped without a vote returns counters at 0 and an empty list.',
+  "Propositions reçues pendant la saisie, y compris celles que l'animateur a retirées.":
+    'Submissions received during the submission phase, including those the host removed.',
+  "Vrai si l'étape était anonyme : aucun pseudo n'est alors rendu.":
+    'True if the step was anonymous: no nickname is returned in that case.',
+  "Propositions retenues pour le vote, de la plus votée à la moins votée, à égalité dans leur ordre d'arrivée. Les propositions retirées ne sont pas conservées.":
+    'Submissions kept for the vote, from the most voted to the least voted, ties in order of arrival. Removed submissions are not kept.',
+  'Rang, à partir de 1.': 'Rank, starting from 1.',
+  "Pseudo de l'auteur, ou `null` si l'étape était anonyme.":
+    "The author's nickname, or `null` if the step was anonymous.",
   'Joueurs ayant voté.': 'Number of players who voted.',
   'Vrai si plusieurs choix étaient permis.': 'True if several choices were allowed.',
   'Joueurs, du meilleur score au moins bon.': 'Players, from the highest score to the lowest.',
   'Identifiant du joueur dans la partie.': 'ID of the player in the game.',
   'Pseudo choisi par le joueur.': 'Nickname chosen by the player.',
   'Score final.': 'Final score.',
-  'Réponses justes, hors nuages de mots et sondages.': 'Number of correct answers, excluding word clouds and polls.',
-  'Réponses données, hors nuages de mots et sondages.': 'Number of answers given, excluding word clouds and polls.',
+  'Réponses justes, hors nuages de mots, sondages et questions de la salle.':
+    'Number of correct answers, excluding word clouds, polls and audience questions.',
+  'Réponses données, hors nuages de mots, sondages et questions de la salle.':
+    'Number of answers given, excluding word clouds, polls and audience questions.',
   "Date d'arrivée dans l'espace.": 'Date the member joined the workspace.',
   'Nouveau rôle.': 'New role.',
   "Identifiant de l'invitation.": 'Invitation ID.',

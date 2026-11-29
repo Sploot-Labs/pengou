@@ -1,4 +1,4 @@
-export type QuestionType = 'mcq' | 'truefalse' | 'text' | 'slider' | 'wordcloud' | 'poll'
+export type QuestionType = 'mcq' | 'truefalse' | 'text' | 'slider' | 'wordcloud' | 'poll' | 'qna'
 
 export interface ScoreOpts {
   timeMs: number

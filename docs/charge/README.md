@@ -12,11 +12,11 @@ Docker doit être démarré et le port 3000 libre : arrêtez le serveur de dev (
 pnpm --filter @splootlabs/server charge:campagne -- --scenario rapide
 ```
 
-Le scénario `rapide` (par défaut) joue une fois 640 joueurs, 800 joueurs et dix parties de 30 joueurs, en une dizaine de minutes. Le scénario `paliers` joue une partie de 30, de 50, de 100 puis de 200 joueurs, en quelques minutes : ce sont les tailles d'une classe ou d'un amphithéâtre. Le scénario `complet` reprend le protocole du rapport de référence : les paliers 300, 500, 750, 800, 900 et 1000 deux fois chacun, dix parties de 30 deux fois et une rafale de 800 joueurs à 250 arrivées par seconde, soit environ une heure. Les scénarios sont définis dans `apps/server/charge/scenarios.mjs`.
+Le scénario `rapide` (par défaut) joue une fois 640 joueurs, 800 joueurs et dix parties de 30 joueurs, en une dizaine de minutes. Le scénario `paliers` joue une partie de 30, de 50, de 100 puis de 200 joueurs, en quelques minutes : ce sont les tailles d'une classe ou d'un amphithéâtre. Le scénario `complet` reprend le protocole du rapport de référence : les paliers 300, 500, 750, 800, 900 et 1000 deux fois chacun, dix parties de 30 deux fois et une rafale de 800 joueurs à 250 arrivées par seconde, soit environ une heure. Le scénario `qna` joue deux fois `qna640` : l'étape « Questions de la salle » avec 640 joueurs qui proposent chacun un texte de 200 caractères (500 acceptés au plus, plafond de la partie), puis votent pour trois des 40 propositions de la liste envoyée à la salle. Son rapport est `2026-11-10-questions-de-la-salle.md`. Pour jouer un passage seul : `pnpm --filter @splootlabs/server charge -- --qna --joueurs 20 --libelle essai`. Les scénarios sont définis dans `apps/server/charge/scenarios.mjs`.
 
 Le scénario `demo` joue vingt parties de 30 joueurs en même temps : c'est le plafond de la partie de démonstration sans compte (`DEMO_MAX_CONCURRENT` et `DEMO_MAX_PLAYERS`), à jouer avant d'activer `DEMO_ENABLED`.
 
-L'option `--pause` règle l'attente après le démarrage du serveur (30 secondes par défaut) et `--sans-build` réutilise l'image déjà construite.
+La variable d'environnement `PENGOU_CHARGE_PROJET` remplace le nom du projet Compose (`pengou-charge` par défaut), par exemple pour jouer sur une pile à part. L'option `--pause` règle l'attente après le démarrage du serveur (30 secondes par défaut) et `--sans-build` réutilise l'image déjà construite.
 
 ## Lire les résultats
 

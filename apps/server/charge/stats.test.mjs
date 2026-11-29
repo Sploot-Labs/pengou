@@ -111,6 +111,19 @@ describe('verdict', () => {
     expect(manquante.verdict).toBe('echoue')
   })
 
+  it('questions de la salle : une proposition (plafonnée à 500) et un vote par joueur rejoint', () => {
+    const qna = (rejoints, reponsesAcceptees) =>
+      resumeType({
+        joueurs: { tentes: rejoints, rejoints },
+        parametres: { questions: 1, qna: true },
+        parties: [{ rejoints, reponsesAcceptees }],
+      })
+    expect(verdict(qna(20, 40)).criteres.toutesReponses).toBe(true)
+    expect(verdict(qna(640, 1140)).criteres.toutesReponses).toBe(true)
+    expect(verdict(qna(640, 1280)).criteres.toutesReponses).toBe(false)
+    expect(verdict(qna(640, 1139)).criteres.toutesReponses).toBe(false)
+  })
+
   it('reussi quand les sept critères tiennent', () => {
     const v = verdict(resumeType())
     expect(v.verdict).toBe('reussi')

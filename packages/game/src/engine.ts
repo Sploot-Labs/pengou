@@ -6,13 +6,42 @@ import {
   pollAnswerError,
   tallyPoll,
   isScoredType,
+  parseQnaText,
+  parseQnaVote,
   type PollAnswer,
   type PollPayload,
+  type QnaPayload,
   type WordcloudAnswer,
   type WordcloudAggregate,
 } from '@splootlabs/quiz'
-import type { GameSession, Player, EngineQuestion, SubmittedAnswer } from './state.js'
+import type { GameSession, Player, EngineQuestion, QnaState, SubmittedAnswer } from './state.js'
 import type { SessionStore } from './store.js'
+import {
+  addQnaItem,
+  advanceQnaCursor,
+  applyQnaVote,
+  closeQnaCollect,
+  closeQnaVote,
+  createQnaState,
+  keepAllQnaItems,
+  keepFirstQnaItems,
+  openQnaVote,
+  qnaHostProjection,
+  qnaMine,
+  qnaPlayerProjection,
+  qnaScreenProjection,
+  qnaStepProjection,
+  qnaSubmitRefusal,
+  qnaVoteRefusal,
+  type QnaHostView,
+  type QnaPlayerMe,
+  type QnaScreenView,
+  type QnaStepView,
+  type QnaSubmitResult,
+  type QnaVoteResult,
+} from './qna.js'
+
+export type { QnaHostView, QnaPlayerMe, QnaScreenView, QnaStepView, QnaSubmitResult, QnaVoteResult }
 
 export type CreateSessionInput = {
   /** Id de session imposé (Task 2, unification moteur↔DB) — quand fourni (ex. depuis la
@@ -172,6 +201,37 @@ export interface Engine {
    * `store` — la passerelle n'y a pas d'accès direct. No-op sûr (retourne la session inchangée,
    * SANS `store.save`) hors phases 'reading'/'question' : rien à ré-ancrer ailleurs. */
   reanchorTimer(sessionId: string): Promise<GameSession>
+  /** Envoi d'une proposition par un joueur, pendant la saisie. Chemin chaud : aucune copie de session. */
+  qnaSubmit(sessionId: string, playerId: string, raw: unknown): Promise<QnaSubmitResult>
+  /** Vote définitif d'un joueur. Chemin chaud : aucune copie de session. */
+  qnaVote(sessionId: string, playerId: string, raw: unknown): Promise<QnaVoteResult>
+  /** Garde ou retire une proposition, en saisie et en préparation. Rejette à partir du vote. */
+  qnaDecide(sessionId: string, itemId: string, decision: 'kept' | 'removed'): Promise<GameSession>
+  /** Retient les propositions sans décision. Une proposition retirée reste retirée. */
+  qnaKeepAll(sessionId: string): Promise<GameSession>
+  /** Retire les propositions retenues au-delà de la liste maximale soumise au vote. */
+  qnaKeepFirst(sessionId: string): Promise<GameSession>
+  /** Passe de la saisie à la préparation. Sans effet si l'étape a déjà changé. */
+  qnaCloseCollect(sessionId: string): Promise<GameSession>
+  /** Ouvre le vote. `opened` vaut false, étape inchangée, s'il n'y a aucune proposition retenue :
+   * l'appelant passe alors à la suite. Rejette hors préparation : un double clic ne doit pas être
+   * confondu avec un vote sans proposition. Rejette aussi au-delà de la liste maximale. */
+  qnaOpenVote(sessionId: string): Promise<{ session: GameSession; opened: boolean }>
+  /** Classe, écarte les non retenues et purge tout lien entre joueurs et propositions, dans la même
+   * sauvegarde. Sans effet si l'étape a déjà changé. */
+  qnaCloseVote(sessionId: string): Promise<GameSession>
+  /** Avance d'une proposition dans le classement, sans dépasser la dernière. Sans effet hors classement. */
+  qnaNext(sessionId: string): Promise<GameSession>
+  /** Projection animateur. `null` hors de l'étape. */
+  qnaHostView(session: Readonly<GameSession>): QnaHostView | null
+  /** Projection grand écran : aucun texte en mode validé avant l'ouverture du vote. `null` hors de l'étape. */
+  qnaScreenView(session: Readonly<GameSession>): QnaScreenView | null
+  /** Projection téléphones : aucun texte hors du temps de vote, aucun compteur. `null` hors de l'étape. */
+  qnaStepView(session: Readonly<GameSession>): QnaStepView | null
+  /** Ce qu'un joueur retrouve à la reconnexion. À n'envoyer qu'à lui. `null` hors de l'étape. */
+  qnaPlayerMe(session: Readonly<GameSession>, playerId: string): QnaPlayerMe | null
+  /** Durée de l'étape en cours : `timeLimit` en saisie, `voteTimeLimit` en vote, `null` sinon. */
+  qnaDeadlineSeconds(session: Readonly<GameSession>): number | null
   /** Évince une session TERMINÉE du store (cache mémoire) — la passerelle n'a pas d'accès direct
    * au store (seul le moteur le porte). Selon l'implémentation du `SessionStore`, `delete` peut
    * aussi effacer l'`engine_state` en DB (c'est le cas du store persistant) : au podium cette
@@ -226,6 +286,28 @@ export function createEngine(deps: EngineDeps): Engine {
     return session.questions[session.currentIndex]
   }
 
+  /** Crée l'étape quand la question courante entre en phase `question` avec le type `qna`. */
+  function openQnaIfDue(session: GameSession): void {
+    const question = currentQuestion(session)
+    if (session.phase === 'question' && question?.type === 'qna') {
+      session.qna = createQnaState(question.id, now())
+    }
+  }
+
+  function qnaPayload(session: Readonly<GameSession>): QnaPayload | null {
+    const question = currentQuestion(session)
+    return session.qna && question?.type === 'qna' ? (question.payload as QnaPayload) : null
+  }
+
+  /** Étape dont les décisions de l'animateur restent modifiables (saisie et préparation). */
+  function requireEditableQna(session: GameSession): QnaState {
+    const qna = session.qna
+    if (!qna || (qna.step !== 'collect' && qna.step !== 'prepare')) {
+      throw new Error('décision impossible hors saisie et préparation')
+    }
+    return qna
+  }
+
   const engine: Engine = {
     async generateUniquePin() {
       return uniquePin()
@@ -273,6 +355,7 @@ export function createEngine(deps: EngineDeps): Engine {
         throw new Error('startQuestion : plus de questions disponibles')
       }
       session.currentIndex = nextIndex
+      session.qna = undefined
       const q = session.questions[nextIndex]
       if (q && q.readingTime > 0) {
         session.phase = 'reading'
@@ -282,6 +365,7 @@ export function createEngine(deps: EngineDeps): Engine {
         session.phase = 'question'
         session.questionStartedAt = now()
         session.readingStartedAt = null
+        openQnaIfDue(session)
       }
       await store.save(session)
       return session
@@ -292,6 +376,7 @@ export function createEngine(deps: EngineDeps): Engine {
       if (session.phase !== 'reading') return session
       session.phase = 'question'
       session.questionStartedAt = now()
+      openQnaIfDue(session)
       await store.save(session)
       return session
     },
@@ -308,6 +393,9 @@ export function createEngine(deps: EngineDeps): Engine {
       const question = currentQuestion(session)
       if (!question) {
         return { accepted: false, reason: 'aucune question active' }
+      }
+      if (question.type === 'qna') {
+        return { accepted: false, reason: 'étape sans réponse individuelle' }
       }
       const isWordcloud = question.type === 'wordcloud'
       const alreadyAnswered = session.answers[session.currentIndex]?.[playerId]
@@ -390,6 +478,7 @@ export function createEngine(deps: EngineDeps): Engine {
         session.credited[session.currentIndex] = true
       }
       session.phase = 'reveal'
+      session.qna = undefined
       await store.save(session)
       return session
     },
@@ -425,7 +514,7 @@ export function createEngine(deps: EngineDeps): Engine {
     allConnectedAnswered(session) {
       if (session.phase !== 'question') return false
       const currentType = currentQuestion(session)?.type
-      if (currentType === 'wordcloud') return false
+      if (currentType === 'wordcloud' || currentType === 'qna') return false
       if (currentType === 'poll' && (currentQuestion(session)!.payload as PollPayload).multiple) return false
       const connectedPlayers = Object.values(session.players).filter((p) => p.connected)
       if (connectedPlayers.length < 1) return false
@@ -469,7 +558,7 @@ export function createEngine(deps: EngineDeps): Engine {
     // pendant `question`.
     questionResult(session) {
       const question = currentQuestion(session)
-      if (question?.type === 'wordcloud') return { correct: null, distribution: {} }
+      if (question?.type === 'wordcloud' || question?.type === 'qna') return { correct: null, distribution: {} }
       if (question?.type === 'poll') return { correct: null, distribution: {}, poll: engine.pollView(session)! }
       const roundAnswers = session.answers[session.currentIndex] ?? {}
       const distribution: Record<string, number> = {}
@@ -568,6 +657,7 @@ export function createEngine(deps: EngineDeps): Engine {
       const player = session.players[playerId]
       if (!player) return { session, kicked: null }
       delete session.players[playerId]
+      if (session.qna) delete session.qna.authors[playerId]
       // Manche non créditée : sa réponse ne doit plus compter (progress, auto-révélation, crédit).
       if (!session.credited[session.currentIndex]) delete session.answers[session.currentIndex]?.[playerId]
       session.kickedJoinTokens = [...(session.kickedJoinTokens ?? []), player.joinToken]
@@ -596,11 +686,143 @@ export function createEngine(deps: EngineDeps): Engine {
         session.readingStartedAt = now()
       } else if (session.phase === 'question') {
         session.questionStartedAt = now()
+        if (session.qna?.step === 'collect' || session.qna?.step === 'vote') session.qna.stepStartedAt = now()
       } else {
         return session
       }
       await store.save(session)
       return session
+    },
+
+    async qnaSubmit(sessionId, playerId, raw) {
+      const session = await requirePeek(sessionId)
+      const qna = session.qna
+      const payload = qnaPayload(session)
+      if (session.phase !== 'question' || !qna || !payload || qna.step !== 'collect') {
+        return { accepted: false, reason: 'la saisie est terminée' }
+      }
+      const player = session.players[playerId]
+      if (!player) return { accepted: false, reason: 'joueur inconnu' }
+      let text: string
+      try {
+        text = parseQnaText(raw)
+      } catch {
+        return { accepted: false, reason: 'proposition vide ou trop longue' }
+      }
+      const refusal = qnaSubmitRefusal(qna, playerId, text)
+      if (refusal !== null) return { accepted: false, reason: refusal }
+      const mine = [...qnaMine(qna, playerId), text]
+      const item = {
+        id: genId(),
+        text,
+        nickname: payload.anonymous ? null : player.nickname,
+        decision: payload.moderation === 'direct' ? ('kept' as const) : ('pending' as const),
+      }
+      // Aucun await entre la lecture par peek et cette écriture : contrôles et ajout restent atomiques.
+      await store.mutateQna(sessionId, (state) => addQnaItem(state, playerId, item))
+      return { accepted: true, mine }
+    },
+
+    async qnaVote(sessionId, playerId, raw) {
+      const session = await requirePeek(sessionId)
+      const qna = session.qna
+      if (session.phase !== 'question' || !qna || qna.step !== 'vote') {
+        return { accepted: false, reason: "le vote n'est pas ouvert" }
+      }
+      if (!session.players[playerId]) return { accepted: false, reason: 'joueur inconnu' }
+      if (qna.voters[playerId]) return { accepted: false, reason: 'vote déjà enregistré' }
+      let itemIds: string[]
+      try {
+        itemIds = parseQnaVote(raw)
+      } catch {
+        return { accepted: false, reason: 'vote invalide' }
+      }
+      const refusal = qnaVoteRefusal(qna, itemIds)
+      if (refusal !== null) return { accepted: false, reason: refusal }
+      // Aucun await entre la lecture par peek et cette écriture : le contrôle du double vote reste atomique.
+      await store.mutateQna(sessionId, (state) => applyQnaVote(state, playerId, itemIds))
+      return { accepted: true }
+    },
+
+    async qnaDecide(sessionId, itemId, decision) {
+      const session = await requireSession(sessionId)
+      const item = requireEditableQna(session).items.find((candidate) => candidate.id === itemId)
+      if (!item) throw new Error('proposition introuvable')
+      item.decision = decision
+      await store.save(session)
+      return session
+    },
+
+    async qnaKeepAll(sessionId) {
+      const session = await requireSession(sessionId)
+      keepAllQnaItems(requireEditableQna(session))
+      await store.save(session)
+      return session
+    },
+
+    async qnaKeepFirst(sessionId) {
+      const session = await requireSession(sessionId)
+      keepFirstQnaItems(requireEditableQna(session))
+      await store.save(session)
+      return session
+    },
+
+    async qnaCloseCollect(sessionId) {
+      const session = await requireSession(sessionId)
+      if (session.qna?.step !== 'collect') return session
+      closeQnaCollect(session.qna, now())
+      await store.save(session)
+      return session
+    },
+
+    async qnaOpenVote(sessionId) {
+      const session = await requireSession(sessionId)
+      if (session.qna?.step !== 'prepare') throw new Error('ouverture du vote impossible hors préparation')
+      const opened = openQnaVote(session.qna, now())
+      if (opened) await store.save(session)
+      return { session, opened }
+    },
+
+    async qnaCloseVote(sessionId) {
+      const session = await requireSession(sessionId)
+      if (session.qna?.step !== 'vote') return session
+      closeQnaVote(session.qna, now())
+      await store.save(session)
+      return session
+    },
+
+    async qnaNext(sessionId) {
+      const session = await requireSession(sessionId)
+      if (!session.qna || !advanceQnaCursor(session.qna)) return session
+      await store.save(session)
+      return session
+    },
+
+    qnaHostView(session) {
+      const payload = qnaPayload(session)
+      if (!session.qna || !payload) return null
+      return qnaHostProjection(session.qna, payload, Object.keys(session.players).length)
+    },
+
+    qnaScreenView(session) {
+      const payload = qnaPayload(session)
+      if (!session.qna || !payload) return null
+      return qnaScreenProjection(session.qna, payload, Object.keys(session.players).length)
+    },
+
+    qnaStepView(session) {
+      return session.qna ? qnaStepProjection(session.qna) : null
+    },
+
+    qnaPlayerMe(session, playerId) {
+      return session.qna ? qnaPlayerProjection(session.qna, playerId) : null
+    },
+
+    qnaDeadlineSeconds(session) {
+      const payload = qnaPayload(session)
+      if (!session.qna || !payload) return null
+      if (session.qna.step === 'collect') return currentQuestion(session)!.timeLimit
+      return session.qna.step === 'vote' ? payload.voteTimeLimit : null
     },
 
     async evictSession(sessionId) {

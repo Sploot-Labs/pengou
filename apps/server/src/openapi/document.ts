@@ -19,7 +19,7 @@ import { TAG_NAMES, type OpenApiDocument, type TagName } from './types.js'
  * « Version du contrat ». `contract.test.ts` échoue dès que le contrat ou ce numéro change, pour
  * que la décision soit prise au moment de la modification.
  */
-export const API_VERSION = '1.0.0'
+export const API_VERSION = '1.1.0'
 
 export type BuildOptions = {
   /** Adresse publique de l'instance (`BETTER_AUTH_URL`), sans `/api`. */

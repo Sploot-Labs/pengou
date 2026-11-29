@@ -12,6 +12,7 @@ import {
   createGameSession,
   addSessionPlayer,
   recordAnswer,
+  saveQnaResult,
   setSessionStatus,
   setPlayerScore,
   type SessionSummary,
@@ -687,6 +688,111 @@ describe('export CSV avec un sondage', () => {
       ).body.split('\r\n')
       expect(es).toContain('Encuesta: Sondage vide (0 participantes)')
       expect(es).toContain('Opción,Votos,Porcentaje')
+    } finally {
+      await app.close()
+    }
+  }, 30_000)
+})
+
+describe('export CSV avec des questions de la salle', () => {
+  it("exporte le classement, avec la colonne Pseudo seulement si l'étape n'est pas anonyme", async () => {
+    const { app } = await buildApp()
+    try {
+      const cookie = await signUp(app, 'e2e-qna-csv@example.com')
+      const [host] = await ctx.db.select().from(schema.user).where(eq(schema.user.email, 'e2e-qna-csv@example.com'))
+      const [tenantRow] = await ctx.db.select().from(schema.tenant).limit(1)
+      const quizRes = await app.inject({
+        method: 'POST',
+        url: '/api/quizzes',
+        payload: { title: 'Quiz salle csv' },
+        headers: { 'content-type': 'application/json', cookie },
+      })
+      const quiz = quizRes.json() as { id: string }
+      const [quizRow] = await ctx.db.select().from(schema.quiz).where(eq(schema.quiz.id, quiz.id))
+      const tenantId = quizRow.tenantId ?? tenantRow.id
+      const addQna = async (orderIndex: number, prompt: string, anonymous: boolean) => {
+        const [row] = await ctx.db
+          .insert(schema.question)
+          .values({
+            quizId: quiz.id,
+            tenantId,
+            type: 'qna',
+            prompt,
+            timeLimit: 20,
+            orderIndex,
+            payload: { moderation: 'direct', anonymous, voteTimeLimit: 60 },
+          })
+          .returning()
+        return row.id
+      }
+      const named = await addQna(0, 'Questions nommées', false)
+      const anon = await addQna(1, 'Questions anonymes', true)
+      await addQna(2, 'Étape passée', true)
+      const session = await createGameSession(tenantScope(ctx.db, tenantId), {
+        quizId: quiz.id,
+        hostId: host.id,
+        pin: '777003',
+      })
+      const sessionId = session!.id
+      await saveQnaResult(ctx.db, {
+        sessionId,
+        tenantId,
+        questionId: named,
+        received: 3,
+        voters: 2,
+        anonymous: false,
+        items: [
+          { rank: 1, text: 'Pourquoi ?', votes: 2, nickname: 'Ana' },
+          { rank: 2, text: '=SUM(1;1)', votes: 1, nickname: 'Ben' },
+        ],
+      })
+      await saveQnaResult(ctx.db, {
+        sessionId,
+        tenantId,
+        questionId: anon,
+        received: 1,
+        voters: 1,
+        anonymous: true,
+        items: [{ rank: 1, text: 'Quand ?', votes: 1, nickname: null }],
+      })
+      await setSessionStatus(ctx.db, sessionId, 'ended')
+
+      const csv = (
+        await app.inject({ method: 'GET', url: `/api/sessions/${sessionId}/export.csv`, headers: { cookie } })
+      ).body
+      const lines = csv.split('\r\n')
+      expect(lines).toContain('1,Questions nommées,2,,')
+      const i = lines.indexOf('Questions de la salle : Questions nommées (2 votants)')
+      expect(i).toBeGreaterThan(-1)
+      expect(lines.slice(i + 1, i + 4)).toEqual([
+        'Rang,Proposition,Votes,Pseudo',
+        '1,Pourquoi ?,2,Ana',
+        `2,"'=SUM(1;1)",1,Ben`,
+      ])
+      const j = lines.indexOf('Questions de la salle : Questions anonymes (1 votant)')
+      expect(j).toBeGreaterThan(-1)
+      expect(lines.slice(j + 1, j + 3)).toEqual(['Rang,Proposition,Votes', '1,Quand ?,1'])
+      const k = lines.indexOf('Questions de la salle : Étape passée (0 votant)')
+      expect(k).toBeGreaterThan(-1)
+      expect(lines.slice(k + 1, k + 2)).toEqual(['Rang,Proposition,Votes'])
+
+      // Titres et colonnes de la section dans la langue demandée, le contenu restant tel quel.
+      const en = (
+        await app.inject({ method: 'GET', url: `/api/sessions/${sessionId}/export.csv?lang=en`, headers: { cookie } })
+      ).body.split('\r\n')
+      const e = en.indexOf('Audience questions: Questions nommées (2 voters)')
+      expect(e).toBeGreaterThan(-1)
+      expect(en[e + 1]).toBe('Rank,Submission,Votes,Nickname')
+      expect(en).toContain('Audience questions: Étape passée (0 voters)')
+      const es = (
+        await app.inject({
+          method: 'GET',
+          url: `/api/sessions/${sessionId}/export.csv`,
+          headers: { cookie, 'accept-language': 'es' },
+        })
+      ).body.split('\r\n')
+      expect(es).toContain('Preguntas del público: Questions anonymes (1 votante)')
+      expect(es).toContain('Posición,Propuesta,Votos')
     } finally {
       await app.close()
     }
