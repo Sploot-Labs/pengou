@@ -149,6 +149,8 @@
   --pengou-bad: #ff6b5c;
   --pengou-on-danger: #0b2545;
   --pengou-focus: #6fd3ee;
+  --pengou-ghost-line: #2b7f99;
+  --pengou-ghost-ink: #6fd3ee;
 }
 [data-scheme="light"] {
   --pengou-cyan: #00a6cc;
@@ -169,4 +171,18 @@
   --pengou-bad: #d14336;
   --pengou-on-danger: #ffffff;
   --pengou-focus: #0c7a99;
+  --pengou-ghost-line: #d6e6ef;
+  --pengou-ghost-ink: #12222f;
+}
+
+/* Schéma choisi dans l'en-tête (theme/scheme.ts), posé sur <html> : le canvas, les barres de
+   défilement et les contrôles natifs le suivent aussi, y compris sous le wrapper du thème `app`
+   qui déclare sinon `light dark`. */
+html[data-scheme="dark"],
+html[data-scheme="dark"] [data-theme="app"] {
+  color-scheme: dark;
+}
+html[data-scheme="light"],
+html[data-scheme="light"] [data-theme="app"] {
+  color-scheme: light;
 }

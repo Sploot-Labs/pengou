@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { LanguageSelect } from '../i18n/LanguageSelect'
+import { SchemeSelect } from '../theme/SchemeSelect'
 import { Logo } from '../ui'
 
 export function AppHeader({ brandline, actions }: { brandline?: ReactNode; actions?: ReactNode }) {
@@ -13,6 +14,7 @@ export function AppHeader({ brandline, actions }: { brandline?: ReactNode; actio
       )}
       <div className="ab-shell__actions">
         <LanguageSelect />
+        <SchemeSelect />
         {actions}
       </div>
     </header>
