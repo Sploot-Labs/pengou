@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import path from 'node:path'
-import { loadConfig, DEFAULT_APP_DB_PASSWORD } from './config'
+import { loadConfig, isOAuthCapableUrl, DEFAULT_APP_DB_PASSWORD } from './config'
 
 describe('loadConfig', () => {
   it('par défaut : single-tenant, Postgres local, scaling mémoire', () => {
@@ -306,5 +306,72 @@ describe('loadConfig, démonstration sans compte', () => {
     const env = { DEMO_MAX_PLAYERS: '12', DEMO_MAX_CONCURRENT: '3', DEMO_PER_IP_PER_HOUR: '2' }
     expect(loadConfig(env).demo).toMatchObject({ maxPlayers: 12, maxConcurrent: 3, perIpPerHour: 2 })
     expect(() => loadConfig({ DEMO_MAX_PLAYERS: '0' })).toThrow()
+  })
+})
+
+describe('loadConfig, accès par API et par MCP', () => {
+  it('active les clés et le MCP par défaut sur une adresse de bouclage', () => {
+    expect(loadConfig({}).access).toEqual({
+      apiKeys: true,
+      mcp: true,
+      mcpBlockedByInsecureUrl: false,
+      dynamicClientRegistration: false,
+      rateLimitPerMinute: 120,
+    })
+  })
+
+  it('coupe le MCP en HTTP hors bouclage, sans toucher aux clés', () => {
+    const access = loadConfig({ BETTER_AUTH_URL: 'http://192.168.1.20:3000' }).access
+    expect(access).toMatchObject({ apiKeys: true, mcp: false, mcpBlockedByInsecureUrl: true })
+  })
+
+  it('garde le MCP en HTTPS', () => {
+    expect(loadConfig({ BETTER_AUTH_URL: 'https://app.pengou.fr' }).access.mcp).toBe(true)
+  })
+
+  it('lit les interrupteurs et la limite', () => {
+    const env = {
+      API_KEYS_ENABLED: 'false',
+      MCP_ENABLED: 'false',
+      OAUTH_DYNAMIC_CLIENT_REGISTRATION: 'true',
+      API_RATE_LIMIT_PER_MINUTE: '30',
+    }
+    expect(loadConfig(env).access).toEqual({
+      apiKeys: false,
+      mcp: false,
+      mcpBlockedByInsecureUrl: false,
+      dynamicClientRegistration: true,
+      rateLimitPerMinute: 30,
+    })
+  })
+
+  it('refuse une limite nulle', () => {
+    expect(() => loadConfig({ API_RATE_LIMIT_PER_MINUTE: '0' })).toThrow()
+  })
+
+  it.each([
+    ['http://localhost:3000', true],
+    ['http://127.0.0.1:3000', true],
+    ['http://[::1]:3000', true],
+    ['https://quiz.example.org', true],
+    ['http://quiz.example.org', false],
+    ['http://192.168.1.20:3000', false],
+  ])('isOAuthCapableUrl(%s) vaut %s', (url, expected) => {
+    expect(isOAuthCapableUrl(url)).toBe(expected)
+  })
+})
+
+describe('loadConfig, plafond de quiz par espace', () => {
+  it('vaut 1000 par défaut', () => {
+    expect(loadConfig({}).quizMaxPerWorkspace).toBe(1000)
+  })
+
+  it('lit un entier positif, et 0 désactive le plafond', () => {
+    expect(loadConfig({ QUIZ_MAX_PER_WORKSPACE: '25' }).quizMaxPerWorkspace).toBe(25)
+    expect(loadConfig({ QUIZ_MAX_PER_WORKSPACE: '0' }).quizMaxPerWorkspace).toBeNull()
+  })
+
+  it.each(['-1', '2.5', 'beaucoup'])('refuse %s', (value) => {
+    expect(() => loadConfig({ QUIZ_MAX_PER_WORKSPACE: value })).toThrow()
   })
 })

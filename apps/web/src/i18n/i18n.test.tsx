@@ -7,7 +7,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createBrowserRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiGet } from '../api/client'
-import { catalog } from './catalog'
+import { catalog, zones } from './catalog'
 import { LanguageSelect } from './LanguageSelect'
 import { getLang, LANG_STORAGE_KEY, setLang } from './lang'
 import { t, tc, tp } from './t'
@@ -190,5 +190,21 @@ describe('catalogues', () => {
       expect(placeholders(catalog.en[key]), key).toEqual(placeholders(key))
       expect(placeholders(catalog.es[key]), key).toEqual(placeholders(key))
     }
+  })
+
+  it('aucune clé ne se définit dans deux catalogues de zone', () => {
+    // La fusion par décomposition laisserait le dernier catalogue écraser l'autre sans erreur de type.
+    const owner = new Map<string, string>()
+    const duplicates: string[] = []
+    for (const [zone, { en }] of Object.entries(zones)) {
+      for (const key of Object.keys(en)) {
+        const first = owner.get(key)
+        if (first) duplicates.push(`« ${key} » : ${first} et ${zone}`)
+        else owner.set(key, zone)
+      }
+    }
+    expect(duplicates).toEqual([])
+    // `zones` couvre bien tout le catalogue fusionné.
+    expect(owner.size).toBe(Object.keys(catalog.en).length)
   })
 })

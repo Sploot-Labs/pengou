@@ -1,5 +1,6 @@
 export { createDb, createAppDb, deriveAppUrl, pingDb, type Db } from './client.js'
 export { runMigrations } from './migrate.js'
+export { errorChain, hasPgErrorCode, PG_FOREIGN_KEY_VIOLATION, PG_UNIQUE_VIOLATION } from './errors.js'
 export { startTestDb } from './test-helpers.js'
 export { ensureAppRole, setAppRolePassword } from './role-provisioning.js'
 export {
@@ -129,5 +130,23 @@ export {
   type LibraryQuestion,
   type LibraryQuizSummary,
 } from './repos/library.js'
+export {
+  claimWorkspaceChoice,
+  getWorkspaceChoice,
+  releaseWorkspaceChoice,
+  deleteConsentsWithoutWorkspace,
+  getOAuthClient,
+  findGrant,
+  listGrants,
+  revokeGrant,
+  revokeGrantsInTenant,
+  revokeAllGrants,
+  deleteGrantTokens,
+  purgeUnusedMetadataClients,
+  markOAuthClientActive,
+  findGrantById,
+  type Grant,
+} from './repos/oauth.js'
+export { apiKeyTenantId, deleteApiKeysInTenant } from './repos/credentials.js'
 export type { ContentSource } from '@splootlabs/library'
 export * as schema from './schema.js'

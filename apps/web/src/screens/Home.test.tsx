@@ -18,6 +18,8 @@ vi.mock('../api/quizzes', () => ({
   restoreQuiz: vi.fn(),
 }))
 vi.mock('../api/sessions', () => ({ listSessions: vi.fn(() => Promise.resolve([])) }))
+let mockFeatures = { apiKeysEnabled: false, mcpEnabled: false }
+vi.mock('../api/features', () => ({ useAuthFeatures: () => mockFeatures }))
 const mockSendVerificationEmail = vi.fn()
 vi.mock('../api/auth', () => ({
   signOut: vi.fn(),
@@ -100,6 +102,25 @@ describe('Home', () => {
   // filter tests' broad role queries (group/button by name) would match
   // stale nodes from earlier tests in this file.
   afterEach(cleanup)
+
+  it('montre le lien « Accès API et IA » seulement si une des deux fonctions est active', () => {
+    const renderHome = () =>
+      render(
+        <MotionProvider>
+          <MemoryRouter>
+            <Home />
+          </MemoryRouter>
+        </MotionProvider>,
+      )
+    mockFeatures = { apiKeysEnabled: false, mcpEnabled: false }
+    renderHome()
+    expect(screen.queryByRole('link', { name: 'Accès API et IA' })).not.toBeInTheDocument()
+    cleanup()
+    mockFeatures = { apiKeysEnabled: false, mcpEnabled: true }
+    renderHome()
+    expect(screen.getByRole('link', { name: 'Accès API et IA' })).toHaveAttribute('href', '/access')
+    mockFeatures = { apiKeysEnabled: false, mcpEnabled: false }
+  })
 
   it('affiche le CTA primaire et les quiz en cartes', async () => {
     render(

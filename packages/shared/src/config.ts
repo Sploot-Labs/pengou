@@ -18,6 +18,12 @@ function httpUrl(name: string) {
     .refine((v) => /^https?:\/\//.test(v), `${name} doit être une URL http(s).`)
 }
 
+/** OAuth et MCP demandent HTTPS, sauf en local où une adresse de bouclage reste admise. */
+export function isOAuthCapableUrl(url: string): boolean {
+  const { protocol, hostname } = new URL(url)
+  return protocol === 'https:' || hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]'
+}
+
 /** Date calendaire réelle au format AAAA-MM-JJ (refuse 2026-02-30). */
 function isIsoDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
@@ -87,6 +93,18 @@ const EnvSchema = z.object({
   DEMO_MAX_PLAYERS: z.coerce.number().int().positive().default(30),
   DEMO_MAX_CONCURRENT: z.coerce.number().int().positive().default(20),
   DEMO_PER_IP_PER_HOUR: z.coerce.number().int().positive().default(5),
+  // Accès par clé d'API et par MCP. Les clés fonctionnent en HTTP comme en HTTPS ; OAuth et le MCP
+  // demandent une URL publique en HTTPS (ou une adresse de bouclage), sinon ils sont coupés au boot.
+  API_KEYS_ENABLED: z.enum(['true', 'false']).default('true'),
+  MCP_ENABLED: z.enum(['true', 'false']).default('true'),
+  // Enregistrement dynamique de clients OAuth : coupé par défaut, car il laisse n'importe qui
+  // enregistrer un client. Les clients sont normalement identifiés par document de métadonnées.
+  OAUTH_DYNAMIC_CLIENT_REGISTRATION: z.enum(['true', 'false']).default('false'),
+  // Requêtes par minute et par clé d'API.
+  API_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
+  // Nombre maximal de quiz d'un espace de travail, archivés compris, quel que soit le chemin de
+  // création (éditeur, bibliothèque, clé d'API, MCP). 0 désactive le plafond.
+  QUIZ_MAX_PER_WORKSPACE: z.coerce.number().int().nonnegative().default(1000),
   // Envoi d'e-mails transactionnels. Sans MAIL_TRANSPORT, aucun e-mail n'est envoyé (les
   // fonctions qui en dépendent restent désactivées). 'smtp' ou 'brevo' (API HTTP).
   MAIL_TRANSPORT: optionalMail(z.enum(['smtp', 'brevo'])),
@@ -166,10 +184,21 @@ export type AppConfig = {
   /** Espace d'images par workspace (mode multi-tenant). */
   mediaQuotaBytes: number
   maxPlayersPerSession: number
+  /** Plafond de quiz par espace de travail, archivés compris ; `null` : pas de plafond. */
+  quizMaxPerWorkspace: number | null
   /** Échecs de PIN tolérés par IP (préfixe /64 en IPv6) sur la fenêtre du budget. */
   pinFailureMax: number
   /** Partie de démonstration sans compte : activation et plafonds. */
   demo: { enabled: boolean; maxPlayers: number; maxConcurrent: number; perIpPerHour: number }
+  /** Accès par clé d'API et par MCP : interrupteurs et limite de débit. */
+  access: {
+    apiKeys: boolean
+    mcp: boolean
+    /** Vrai si le MCP est demandé mais coupé parce que `BETTER_AUTH_URL` est en HTTP hors bouclage. */
+    mcpBlockedByInsecureUrl: boolean
+    dynamicClientRegistration: boolean
+    rateLimitPerMinute: number
+  }
   mail: MailConfig
   /** Contrôle DNS du domaine des e-mails ('auto' résolu : vrai si un transport est configuré). */
   emailDomainCheck: boolean
@@ -242,6 +271,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     throw new Error('Configuration invalide : DEMO_ENABLED=true demande TENANCY_MODE=multi.')
   }
   const mail = resolveMail(parsed)
+  const mcpRequested = parsed.MCP_ENABLED === 'true'
+  const mcpBlockedByInsecureUrl = mcpRequested && !isOAuthCapableUrl(parsed.BETTER_AUTH_URL)
   let legal: LegalConfig | null = null
   if (parsed.LEGAL_TERMS_VERSION) {
     if (!parsed.LEGAL_TERMS_URL) {
@@ -281,12 +312,20 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     mediaDir: path.resolve(parsed.MEDIA_DIR),
     mediaQuotaBytes: parsed.MEDIA_QUOTA_MB * 1024 * 1024,
     maxPlayersPerSession: parsed.MAX_PLAYERS_PER_SESSION,
+    quizMaxPerWorkspace: parsed.QUIZ_MAX_PER_WORKSPACE === 0 ? null : parsed.QUIZ_MAX_PER_WORKSPACE,
     pinFailureMax: parsed.PIN_FAILURE_MAX,
     demo: {
       enabled: parsed.DEMO_ENABLED === 'true',
       maxPlayers: parsed.DEMO_MAX_PLAYERS,
       maxConcurrent: parsed.DEMO_MAX_CONCURRENT,
       perIpPerHour: parsed.DEMO_PER_IP_PER_HOUR,
+    },
+    access: {
+      apiKeys: parsed.API_KEYS_ENABLED === 'true',
+      mcp: mcpRequested && !mcpBlockedByInsecureUrl,
+      mcpBlockedByInsecureUrl,
+      dynamicClientRegistration: parsed.OAUTH_DYNAMIC_CLIENT_REGISTRATION === 'true',
+      rateLimitPerMinute: parsed.API_RATE_LIMIT_PER_MINUTE,
     },
     mail,
     emailDomainCheck:

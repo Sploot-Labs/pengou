@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type { QuestionTypeDef } from './types.js'
 import { speedBonus } from './scoring.js'
 
-const sliderSchema = z
+export const sliderPayloadSchema = z
   .object({
     min: z.number(),
     max: z.number(),
@@ -12,7 +12,10 @@ const sliderSchema = z
   .refine((p) => p.min < p.max, { message: 'min doit être < max' })
   .refine((p) => p.correct >= p.min && p.correct <= p.max, { message: 'correct doit être dans [min, max]' })
 
-export type SliderPayload = z.infer<typeof sliderSchema>
+export type SliderPayload = z.infer<typeof sliderPayloadSchema>
+
+/** Payload valide, montré aux assistants IA (outil MCP `get_context`). */
+export const sliderPayloadExample: SliderPayload = { min: 1900, max: 2000, correct: 1969, step: 1 }
 
 const answerSchema = z.object({ value: z.number() })
 export type SliderAnswer = z.infer<typeof answerSchema>
@@ -34,7 +37,7 @@ function tolerance(p: SliderPayload): number {
 export const slider: QuestionTypeDef<SliderPayload, SliderAnswer> = {
   key: 'slider',
   scored: true,
-  validatePayload: (raw) => sliderSchema.parse(raw),
+  validatePayload: (raw) => sliderPayloadSchema.parse(raw),
   validateAnswer: (raw) => answerSchema.parse(raw),
   // `step` (granularité de drag) n'a aucune valeur de triche : il ne révèle ni `correct` ni la
   // tolérance — on l'inclut seulement quand défini (curseur continu sinon côté client).

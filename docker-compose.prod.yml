@@ -59,6 +59,12 @@ services:
       DEMO_MAX_PLAYERS: ${DEMO_MAX_PLAYERS:-30}
       DEMO_MAX_CONCURRENT: ${DEMO_MAX_CONCURRENT:-20}
       DEMO_PER_IP_PER_HOUR: ${DEMO_PER_IP_PER_HOUR:-5}
+      # Accès par clé d'API et par MCP. Le MCP est coupé au démarrage si BETTER_AUTH_URL est en HTTP
+      # hors bouclage. L'enregistrement dynamique de clients OAuth reste éteint sauf besoin.
+      API_KEYS_ENABLED: ${API_KEYS_ENABLED:-true}
+      MCP_ENABLED: ${MCP_ENABLED:-true}
+      OAUTH_DYNAMIC_CLIENT_REGISTRATION: ${OAUTH_DYNAMIC_CLIENT_REGISTRATION:-false}
+      API_RATE_LIMIT_PER_MINUTE: ${API_RATE_LIMIT_PER_MINUTE:-120}
       # Envoi d'e-mails (optionnel, voir docs/devops.md, section « Envoi d'e-mails ») : sans
       # MAIL_TRANSPORT, aucun e-mail n'est envoyé. Une valeur vide équivaut à une valeur absente.
       MAIL_TRANSPORT: ${MAIL_TRANSPORT:-}

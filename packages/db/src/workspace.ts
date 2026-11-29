@@ -2,6 +2,7 @@ import { and, eq, like, or } from 'drizzle-orm'
 import type { Role } from '@splootlabs/shared'
 import type { Db } from './client.js'
 import type { TenantScope } from './tenant.js'
+import { hasPgErrorCode, PG_UNIQUE_VIOLATION } from './errors.js'
 import { schema } from './index.js'
 
 /**
@@ -56,12 +57,13 @@ export async function createWorkspace(db: Db, input: { name: string; ownerId: st
     try {
       return await db.transaction(async (tx) => {
         const [tenant] = await tx.insert(schema.tenant).values({ name, slug }).returning()
+        // Espace neuf : aucun identifiant ne peut déjà y être lié, rien à révoquer avant l'arrivée.
         await tx.insert(schema.membership).values({ userId: input.ownerId, tenantId: tenant.id, role: 'owner' })
         return tenant
       })
     } catch (e) {
-      // 23505 = unique_violation (course sur le slug) → régénérer et retenter.
-      if (isUniqueViolation(e) && attempt < 4) continue
+      // Violation d'unicité (course sur le slug) → régénérer et retenter.
+      if (hasPgErrorCode(e, PG_UNIQUE_VIOLATION) && attempt < 4) continue
       throw e
     }
   }
@@ -99,17 +101,6 @@ export async function isMember(db: Db, userId: string, tenantId: string): Promis
     .where(and(eq(schema.membership.userId, userId), eq(schema.membership.tenantId, tenantId)))
     .limit(1)
   return Boolean(m)
-}
-
-/** Vrai pour une violation d'unicité de Postgres (23505). drizzle enveloppe l'erreur du pilote dans
- * une erreur « Failed query » : le code est alors porté par `cause`, d'où la remontée de la chaîne. */
-function isUniqueViolation(e: unknown): boolean {
-  for (let current: unknown = e, depth = 0; current && depth < 5; depth++) {
-    if (typeof current !== 'object') return false
-    if ((current as { code?: unknown }).code === '23505') return true
-    current = (current as { cause?: unknown }).cause
-  }
-  return false
 }
 
 // --- Gestion des membres (Slice 3b) — opèrent sur un TenantScope (appDb sous RLS dans les

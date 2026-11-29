@@ -5,7 +5,7 @@
   "license": "Apache-2.0",
   "scripts": {
     "dev": "tsx watch --conditions=development src/index.ts",
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.build.json",
     "start": "node dist/index.js",
     "migrate": "node dist/migrate.js",
     "inscriptions:provenance": "node dist/signups-report.js",
@@ -21,6 +21,7 @@
     "@fastify/proxy-addr": "^5.1.2",
     "@fastify/rate-limit": "^11",
     "@fastify/static": "^10.1.10",
+    "@modelcontextprotocol/server": "^2.4.0",
     "@socket.io/redis-adapter": "^8",
     "@splootlabs/auth": "workspace:*",
     "@splootlabs/db": "workspace:*",
@@ -29,14 +30,19 @@
     "@splootlabs/mail": "workspace:*",
     "@splootlabs/quiz": "workspace:*",
     "@splootlabs/shared": "workspace:*",
-    "better-auth": "^1.7.17",
+    "better-auth": "1.7.18",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",
     "ioredis": "^6",
+    "jose": "^6",
     "prom-client": "^15",
-    "socket.io": "^4.8.4"
+    "socket.io": "^4.8.4",
+    "zod": "^4.2.0"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.4.0",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
     "socket.io-client": "^4.8.4",
     "tsx": "^4.23.15"
   }

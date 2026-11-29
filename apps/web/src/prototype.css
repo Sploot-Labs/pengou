@@ -4154,3 +4154,787 @@ p.source-credit {
 .question-image--host {
   max-height: 30vh;
 }
+
+/* Écran de consentement OAuth : le nom et l'hôte du client sont choisis par un tiers, ils passent à
+   la ligne plutôt que d'être tronqués ou de déborder de la carte. */
+.consent-wrap {
+  overflow-wrap: anywhere;
+}
+.consent-logo {
+  align-self: center;
+  object-fit: contain;
+  border-radius: var(--radius-sm, 8px);
+}
+
+/* ------------------------------------------------------------------ */
+/* Accès API et IA : deux volets, assistant IA et clés API             */
+/* ------------------------------------------------------------------ */
+
+/* Le titre garde la marge du gabarit ; l'introduction vient juste dessous. */
+.access-hero {
+  margin-bottom: var(--space-3);
+}
+
+.access-lead {
+  max-width: 68ch;
+  margin-bottom: var(--space-5);
+  color: var(--ink-dim);
+}
+
+/* Deux volets côte à côte dès que la largeur le permet, empilés sinon. Un volet seul (l'autre
+   fonction est désactivée sur l'instance) ne s'étire pas sur toute la page. */
+.access-doors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+.access-doors > :only-child {
+  max-width: 46rem;
+}
+
+.access-door {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.access-door__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.access-door__head p {
+  color: var(--ink-dim);
+}
+
+.access-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.access-block__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  min-height: 44px;
+}
+:where(.access-door) h4 {
+  font-size: var(--fs-body);
+}
+
+/* Valeur à copier : chasse fixe, sélection d'un seul geste, retour à la ligne plutôt que débordement
+   (une clé fait 71 caractères). */
+.access-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.access-copy__label {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--ink-dim);
+}
+.access-copy__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+.access-copy__value {
+  flex: 1 1 14rem;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--ink-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+/* Valeur longue : le bouton passe dessous, à sa taille, plutôt que de s'étirer sur plusieurs lignes. */
+.access-copy--stacked .access-copy__row {
+  flex-direction: column;
+  align-items: flex-start;
+}
+.access-copy--stacked .access-copy__value {
+  flex: none;
+  align-self: stretch;
+}
+.access-copy__status {
+  font-size: var(--fs-small);
+  color: var(--ink-dim);
+}
+
+.access-note {
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--warn);
+  background: var(--surface-2);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  font-size: var(--fs-small);
+}
+
+/* Onglets des assistants : une piste et une pastille, distinctes des boutons d'action de la page. */
+.access-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-self: flex-start;
+  gap: 2px;
+  padding: 4px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.access-tabs__tab {
+  min-height: 40px;
+  padding: var(--space-1) var(--space-3);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--ink-dim);
+  font-size: var(--fs-small);
+  font-weight: 700;
+  cursor: pointer;
+}
+.access-tabs__tab:hover {
+  color: var(--ink-strong);
+}
+/* L'onglet choisi porte l'aplat de la marque : il se distingue des autres à plus de 3:1, en clair
+   comme en sombre, ce qu'une simple nuance de fond ne faisait pas. */
+.access-tabs__tab[aria-selected="true"] {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--stage);
+}
+
+/* Étapes de connexion : une vraie séquence, donc numérotée. */
+.access-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  counter-reset: access-step;
+}
+.access-steps > li {
+  position: relative;
+  min-width: 0;
+  min-height: 2rem;
+  padding-left: calc(2rem + var(--space-3));
+  counter-increment: access-step;
+}
+.access-steps > li::before {
+  content: counter(access-step);
+  position: absolute;
+  left: 0;
+  top: -0.2rem;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--brand);
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+.access-item__sub--mono {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.access-steps .access-copy {
+  margin-top: var(--space-2);
+}
+
+/* Mot de code dans une phrase (commande, nom de champ, permission) : chasse fixe sur fond teinté. */
+.code-inline {
+  padding: 0.1rem 0.35rem;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
+.access-examples {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  color: var(--ink-dim);
+}
+
+.access-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-md);
+  color: var(--ink-dim);
+}
+
+/* Clés et applications : une carte par ligne, le nom et l'action en tête, le détail dessous. */
+.access-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.access-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.access-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+.access-item__head > div {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.access-item__title {
+  font-weight: 700;
+  color: var(--ink-strong);
+}
+.access-item__sub {
+  color: var(--ink-dim);
+  font-size: var(--fs-small);
+}
+.access-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  color: var(--ink-dim);
+  font-size: var(--fs-small);
+}
+/* Échéance proche : graisse et soulignement, pas la couleur seule. */
+.access-item__meta--soon {
+  color: var(--ink-strong);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--warn);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+/* Permissions : les mêmes libellés que l'écran de consentement, chacun précédé d'une coche. */
+.access-scopes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--fs-small);
+}
+.access-scopes > li {
+  position: relative;
+  padding-left: 1.4em;
+}
+.access-scopes > li::before {
+  content: "";
+  position: absolute;
+  left: 0.15em;
+  top: 0.3em;
+  width: 0.45em;
+  height: 0.8em;
+  border: solid var(--brand);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.access-scopes__item--sensitive {
+  font-weight: 700;
+}
+.access-scopes > .access-scopes__item--sensitive::before {
+  border-color: var(--warn);
+}
+
+/* Formulaire de création et affichage du secret : un cadre teinté à l'intérieur du volet. */
+.access-form,
+.access-secret {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.access-secret {
+  border-color: var(--brand);
+}
+.access-secret__warning {
+  font-weight: 700;
+  color: var(--ink-strong);
+}
+.access-form input[type="text"],
+.access-secret .access-copy__value {
+  background: var(--surface);
+}
+/* Oubli signalé sous un champ : encre forte et filet, lisible sur le fond teinté du formulaire. */
+.access-field-error {
+  padding-left: var(--space-2);
+  border-left: 3px solid var(--danger);
+  color: var(--ink-strong);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+.access-form__scopes {
+  gap: var(--space-2);
+}
+
+.access-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+}
+.access-presets__label {
+  font-size: var(--fs-small);
+  color: var(--ink-dim);
+}
+.access-presets__button {
+  min-height: 32px;
+  padding: 2px var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: var(--fs-small);
+  font-weight: 700;
+  cursor: pointer;
+}
+.access-presets__button:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+/* Une case par permission. Le sélecteur à deux classes annule le style des libellés de champ
+   (`.host-field label`) : ici le libellé est le texte de la case, pas un intitulé. */
+.host-field .access-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-size: var(--fs-body);
+  font-weight: 400;
+  cursor: pointer;
+}
+.host-field .access-check:has(input:checked) {
+  border-color: var(--brand);
+}
+.access-check input {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+}
+.access-check__hint {
+  display: block;
+  color: var(--ink-dim);
+  font-size: var(--fs-small);
+}
+
+/* Durée : trois choix visibles d'un coup d'œil, de vrais boutons radio sous une forme de pastilles. */
+.access-durations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.host-field .access-durations__option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  cursor: pointer;
+}
+.access-durations__option input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.host-field .access-durations__option:has(input:checked) {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--stage);
+}
+.access-durations__option:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.access-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ------------------------------------------------------------------ */
+/* Documentation de l'API : sommaire et référence des routes           */
+/* ------------------------------------------------------------------ */
+
+/* Sommaire à gauche, qui reste à l'écran pendant la lecture ; au-dessus du contenu sur petit écran. */
+.docs {
+  display: grid;
+  grid-template-columns: minmax(12rem, 17rem) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .docs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.docs-nav {
+  position: sticky;
+  top: var(--space-3);
+  max-height: calc(100vh - 2 * var(--space-3));
+  overflow-y: auto;
+  padding: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-small);
+}
+@media (max-width: 900px) {
+  .docs-nav {
+    position: static;
+    max-height: 16rem;
+  }
+}
+.docs-nav > ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.docs-nav ul ul {
+  margin-top: var(--space-1);
+  padding-left: var(--space-2);
+  border-left: 1px solid var(--line);
+}
+.docs-nav a {
+  display: block;
+  padding: 2px var(--space-1);
+  border-radius: 6px;
+  color: var(--ink-dim);
+  text-decoration: none;
+}
+.docs-nav > ul > li > a {
+  font-weight: 700;
+  color: var(--ink-strong);
+}
+.docs-nav a:hover {
+  color: var(--brand);
+  background: var(--surface-2);
+}
+
+.docs-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+  max-width: 54rem;
+}
+.docs-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  /* Une ancre atteinte par le sommaire ne colle pas au bord de la fenêtre. */
+  scroll-margin-top: var(--space-3);
+}
+.docs-section > p,
+.docs-operation__body p {
+  max-width: 72ch;
+}
+.docs .access-steps {
+  padding: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.docs-operations {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Une route par ligne, repliée : méthode, chemin et résumé se lisent d'un coup d'œil, le détail s'ouvre. */
+.docs-operation {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  scroll-margin-top: var(--space-3);
+}
+.docs-operation[open] {
+  border-color: var(--brand);
+}
+.docs-operation > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-height: 48px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.docs-operation > summary:hover {
+  background: var(--surface-2);
+}
+.docs-operation__path {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  font-weight: 700;
+  color: var(--ink-strong);
+  overflow-wrap: anywhere;
+}
+.docs-operation__summary {
+  color: var(--ink-dim);
+}
+.docs-operation__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-3) var(--space-4);
+  border-top: 1px solid var(--line);
+}
+.docs-operation__body > section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+:where(.docs-operation) h3 {
+  font-size: var(--fs-body);
+}
+
+/* Méthode HTTP : le mot dit la méthode, le filet coloré aide seulement à balayer la liste. */
+.docs-method {
+  flex-shrink: 0;
+  min-width: 4.4rem;
+  padding: 2px var(--space-2);
+  background: var(--surface);
+  border: 2px solid var(--brand);
+  border-radius: 6px;
+  color: var(--ink-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  text-align: center;
+}
+.docs-method--post {
+  border-color: var(--brand-2);
+}
+.docs-method--put,
+.docs-method--patch {
+  border-color: var(--warn);
+}
+.docs-method--delete {
+  border-color: var(--danger);
+}
+
+.docs-scopes,
+.docs-responses {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Champs d'un corps ou d'une réponse : nom, type, puis description ; les objets imbriqués en retrait. */
+.docs-fields {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.docs-fields > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+}
+.docs-fields > li + li {
+  border-top: 1px solid var(--line);
+}
+.docs-fields__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+}
+.docs-fields__name {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  font-weight: 700;
+  color: var(--ink-strong);
+  overflow-wrap: anywhere;
+}
+.docs-fields__type,
+.docs-fields__constraints {
+  color: var(--ink-dim);
+  font-size: var(--fs-small);
+}
+.docs-fields__required {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink-strong);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+.docs-variants {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+/* Une variante par forme possible, repliée : son titre suffit à choisir celle qu'on ouvre. */
+.docs-variant {
+  background: var(--surface-2);
+  border-left: 3px solid var(--brand-2);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+.docs-variant__title {
+  min-height: 40px;
+  padding: var(--space-2) var(--space-3);
+  font-weight: 700;
+  color: var(--ink-strong);
+  cursor: pointer;
+}
+.docs-variant__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 0 var(--space-3) var(--space-3);
+}
+/* Champs ou variantes imbriqués dans un champ : un peu d'air au-dessus. */
+.docs-fields .docs-fields,
+.docs-fields .docs-variants {
+  margin-top: var(--space-1);
+}
+
+.docs-response {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.docs-section > .docs-responses > .docs-response {
+  background: var(--surface);
+}
+.docs-response__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+}
+.docs-status {
+  padding: 0 var(--space-2);
+  border: 2px solid var(--success);
+  border-radius: 6px;
+  color: var(--ink-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-weight: 500;
+}
+.docs-status--error {
+  border-color: var(--warn);
+}
+
+/* Bloc de code : défile en largeur plutôt que de couper une commande ou un JSON. */
+.docs-code {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin-top: var(--space-2);
+}
+.docs-code__scroll {
+  margin: 0;
+  overflow-x: auto;
+  background: var(--stage-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.docs-code__scroll > pre {
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+  padding: var(--space-3);
+  color: var(--ink-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 1.6;
+  tab-size: 2;
+}
+.docs-code__scroll code {
+  font-family: inherit;
+}
+.docs-response .docs-code__scroll,
+.docs-variant .docs-code__scroll {
+  background: var(--surface);
+}
+.docs-code__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  color: var(--ink-dim);
+  font-size: var(--fs-small);
+}
+.docs-example {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.docs-example__label {
+  margin-top: var(--space-2);
+  color: var(--ink-dim);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+.docs-example-select {
+  width: min(22rem, 100%);
+}

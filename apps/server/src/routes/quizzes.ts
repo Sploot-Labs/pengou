@@ -1,4 +1,10 @@
 import type { FastifyInstance } from 'fastify'
+import { importQuiz, withTenantTx, type Db } from '@splootlabs/db'
+import type { AppConfig } from '@splootlabs/shared'
+import { requireUser } from '../require-user.js'
+import { exampleQuiz } from '../example-quiz.js'
+import { langOf } from '../i18n/localize.js'
+import { actorOr403, sendOp, type OpDeps } from '../operations/types.js'
 import {
   createQuiz,
   listQuizzes,
@@ -7,66 +13,36 @@ import {
   archiveQuiz,
   restoreQuiz,
   deleteQuiz,
-  importQuiz,
-  withTenantTx,
-  type Db,
-} from '@splootlabs/db'
-import type { AppConfig } from '@splootlabs/shared'
-import { requireUser, resolveContextOr403 } from '../require-user.js'
-import { assertCanOwnAnotherQuiz } from '../quiz-quota.js'
-import { LIMITS, tooLong, isSafeMedia } from '../validation.js'
-import { exampleQuiz } from '../example-quiz.js'
-import { langOf } from '../i18n/localize.js'
+  quotaRefusal,
+} from '../operations/quizzes.js'
 
 type Deps = { systemDb: Db; appDb: Db; config: AppConfig; mailEnabled?: boolean }
 
-/** `title` non vide requis à la création ; à la modification, s'il est fourni, il doit rester non vide. */
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0
-}
-
-// Bornes de longueur (P2) : évite le stockage/rediffusion de chaînes démesurées.
-const MAX_TITLE = LIMITS.title
-const MAX_DESCRIPTION = LIMITS.description
-
 export function registerQuizRoutes(app: FastifyInstance, deps: Deps): void {
   const { systemDb, appDb, config } = deps
-  const quotaOpts = { mailEnabled: deps.mailEnabled === true, tenancyMode: config.tenancyMode }
+  const ops: OpDeps = { systemDb, appDb, config, mailEnabled: deps.mailEnabled === true }
 
-  app.post('/api/quizzes', { preHandler: requireUser }, async (request, reply) => {
-    const context = await resolveContextOr403(request, reply, systemDb, config)
-    if (!context) return
-    const refused = await assertCanOwnAnotherQuiz(systemDb, request.user, quotaOpts)
-    if (refused) return reply.code(refused.status).send(refused.body)
-
-    const body = request.body as { title?: unknown; description?: unknown } | undefined
-    if (!isNonEmptyString(body?.title)) {
-      return reply.code(400).send({ error: 'Le titre est requis.' })
-    }
-    if (tooLong(body.title, MAX_TITLE)) {
-      return reply.code(400).send({ error: `Le titre est trop long (${MAX_TITLE} caractères max).` })
-    }
-    if (tooLong(body?.description, MAX_DESCRIPTION)) {
-      return reply.code(400).send({ error: `La description est trop longue (${MAX_DESCRIPTION} caractères max).` })
-    }
-    const description = isNonEmptyString(body?.description) ? body.description : undefined
-
-    // Réponse envoyée APRÈS le COMMIT (hors du callback) : sinon le client peut enchaîner une
-    // requête qui ne voit pas encore le quiz.
-    const quiz = await withTenantTx(appDb, context, (scope) =>
-      createQuiz(scope, { ownerId: request.user.id, title: body.title as string, description }),
-    )
-    return reply.code(201).send(quiz)
-  })
+  app.post(
+    '/api/quizzes',
+    { preHandler: requireUser, config: { scopes: ['quizzes:write'] } },
+    async (request, reply) => {
+      const actor = await actorOr403(request, reply, ops)
+      if (!actor) return
+      const body = request.body as { title?: unknown; description?: unknown } | undefined
+      return sendOp(reply, await createQuiz(ops, actor, body ?? {}), 201)
+    },
+  )
 
   // Quiz d'exemple déjà rempli, proposé juste après l'inscription : l'hôte arrive dans l'éditeur
-  // avec un quiz à modifier plutôt que sur une liste vide. Mêmes droits et même limite qu'une
-  // création ordinaire ; le contenu est fixe, le client n'envoie rien.
+  // avec un quiz à modifier plutôt que sur une liste vide. Mêmes droits et mêmes limites qu'une
+  // création ordinaire (la route peut être rappelée à volonté) ; le contenu est fixe, le client
+  // n'envoie rien. Juste après l'inscription, l'espace est neuf : le plafond ne le bloque pas.
   app.post('/api/quizzes/example', { preHandler: requireUser }, async (request, reply) => {
-    const context = await resolveContextOr403(request, reply, systemDb, config)
-    if (!context) return
-    const refused = await assertCanOwnAnotherQuiz(systemDb, request.user, quotaOpts)
-    if (refused) return reply.code(refused.status).send(refused.body)
+    const actor = await actorOr403(request, reply, ops)
+    if (!actor) return
+    const refused = await quotaRefusal(ops, actor)
+    if (refused) return sendOp(reply, refused)
+    const { context } = actor
     const quiz = await withTenantTx(appDb, context, (scope) =>
       importQuiz(scope, { ownerId: request.user.id, source: null, ...exampleQuiz(langOf(request)) }),
     )
@@ -77,63 +53,35 @@ export function registerQuizRoutes(app: FastifyInstance, deps: Deps): void {
   // Ouverte à l'hôte invité : l'écran hôte y lit le quiz de sa démonstration pour la relancer.
   app.get<{ Querystring: { archived?: string } }>(
     '/api/quizzes',
-    { preHandler: requireUser, config: { guestAllowed: true } },
+    { preHandler: requireUser, config: { guestAllowed: true, scopes: ['quizzes:read'] } },
     async (request, reply) => {
-      const context = await resolveContextOr403(request, reply, systemDb, config)
-      if (!context) return
+      const actor = await actorOr403(request, reply, ops)
+      if (!actor) return
       const archived = request.query.archived === '1' || request.query.archived === 'true'
-      return withTenantTx(appDb, context, (scope) => listQuizzes(scope, { archived }))
+      return sendOp(reply, await listQuizzes(ops, actor, { archived }))
     },
   )
 
-  app.get<{ Params: { id: string } }>('/api/quizzes/:id', { preHandler: requireUser }, async (request, reply) => {
-    const context = await resolveContextOr403(request, reply, systemDb, config)
-    if (!context) return
-    return withTenantTx(appDb, context, async (scope) => {
-      const quiz = await getQuiz(scope, request.params.id)
-      if (!quiz) return reply.code(404).send({ error: 'Quiz introuvable.' })
-      return quiz
-    })
-  })
+  app.get<{ Params: { id: string } }>(
+    '/api/quizzes/:id',
+    { preHandler: requireUser, config: { scopes: ['quizzes:read'] } },
+    async (request, reply) => {
+      const actor = await actorOr403(request, reply, ops)
+      if (!actor) return
+      return sendOp(reply, await getQuiz(ops, actor, request.params.id))
+    },
+  )
 
-  app.patch<{ Params: { id: string } }>('/api/quizzes/:id', { preHandler: requireUser }, async (request, reply) => {
-    const context = await resolveContextOr403(request, reply, systemDb, config)
-    if (!context) return
-
-    const body = request.body as { title?: unknown; description?: unknown; cover?: unknown } | undefined
-    const patch: Partial<{ title: string; description: string | null; cover: string | null }> = {}
-    if (body?.title !== undefined) {
-      if (!isNonEmptyString(body.title)) return reply.code(400).send({ error: 'Le titre ne peut pas être vide.' })
-      if (tooLong(body.title, MAX_TITLE))
-        return reply.code(400).send({ error: `Le titre est trop long (${MAX_TITLE} caractères max).` })
-      patch.title = body.title
-    }
-    if (body?.description !== undefined) {
-      if (body.description !== null && typeof body.description !== 'string') {
-        return reply.code(400).send({ error: 'La description doit être une chaîne ou null.' })
-      }
-      if (tooLong(body.description, MAX_DESCRIPTION))
-        return reply.code(400).send({ error: `La description est trop longue (${MAX_DESCRIPTION} caractères max).` })
-      patch.description = body.description
-    }
-    if (body?.cover !== undefined) {
-      if (body.cover !== null && typeof body.cover !== 'string') {
-        return reply.code(400).send({ error: 'La couverture doit être une chaîne ou null.' })
-      }
-      // Même durcissement que `media` (P2) : la couverture est une URL d'image → bornée +
-      // schémas dangereux refusés (anti-XSS latent / abus stockage).
-      if (typeof body.cover === 'string' && !isSafeMedia(body.cover, LIMITS.cover)) {
-        return reply.code(400).send({ error: 'Couverture invalide (URL http(s) ou référence relative attendue).' })
-      }
-      patch.cover = body.cover
-    }
-
-    return withTenantTx(appDb, context, async (scope) => {
-      const quiz = await updateQuiz(scope, request.params.id, patch)
-      if (!quiz) return reply.code(404).send({ error: 'Quiz introuvable.' })
-      return quiz
-    })
-  })
+  app.patch<{ Params: { id: string } }>(
+    '/api/quizzes/:id',
+    { preHandler: requireUser, config: { scopes: ['quizzes:write'] } },
+    async (request, reply) => {
+      const actor = await actorOr403(request, reply, ops)
+      if (!actor) return
+      const body = request.body as { title?: unknown; description?: unknown; cover?: unknown } | undefined
+      return sendOp(reply, await updateQuiz(ops, actor, request.params.id, body ?? {}))
+    },
+  )
 
   // Archivage / restauration : mêmes droits que la modification (auteur, ou propriétaire/admin
   // du workspace via `content:access-all`). Un quiz hors de portée répond 404 comme ailleurs.
@@ -143,31 +91,22 @@ export function registerQuizRoutes(app: FastifyInstance, deps: Deps): void {
   ] as const) {
     app.post<{ Params: { id: string } }>(
       `/api/quizzes/:id/${action}`,
-      { preHandler: requireUser },
+      { preHandler: requireUser, config: { scopes: ['quizzes:write'] } },
       async (request, reply) => {
-        const context = await resolveContextOr403(request, reply, systemDb, config)
-        if (!context) return
-        // Désarchiver crée un quiz actif de plus : même limite que la création.
-        if (action === 'restore') {
-          const refused = await assertCanOwnAnotherQuiz(systemDb, request.user, quotaOpts)
-          if (refused) return reply.code(refused.status).send(refused.body)
-        }
-        return withTenantTx(appDb, context, async (scope) => {
-          const quiz = await apply(scope, request.params.id)
-          if (!quiz) return reply.code(404).send({ error: 'Quiz introuvable.' })
-          return quiz
-        })
+        const actor = await actorOr403(request, reply, ops)
+        if (!actor) return
+        return sendOp(reply, await apply(ops, actor, request.params.id))
       },
     )
   }
 
-  app.delete<{ Params: { id: string } }>('/api/quizzes/:id', { preHandler: requireUser }, async (request, reply) => {
-    const context = await resolveContextOr403(request, reply, systemDb, config)
-    if (!context) return
-    return withTenantTx(appDb, context, async (scope) => {
-      const ok = await deleteQuiz(scope, request.params.id)
-      if (!ok) return reply.code(404).send({ error: 'Quiz introuvable.' })
-      return { ok: true }
-    })
-  })
+  app.delete<{ Params: { id: string } }>(
+    '/api/quizzes/:id',
+    { preHandler: requireUser, config: { scopes: ['quizzes:write'] } },
+    async (request, reply) => {
+      const actor = await actorOr403(request, reply, ops)
+      if (!actor) return
+      return sendOp(reply, await deleteQuiz(ops, actor, request.params.id))
+    },
+  )
 }

@@ -204,6 +204,58 @@ const en = {
   'exclusion impossible au podium': 'players cannot be kicked at the podium',
   'joueur exclu de la partie': 'player kicked from the game',
   'erreur inconnue': 'unknown error',
+
+  // Erreur interne (toute réponse de statut 500 ou plus)
+  'Une erreur interne est survenue.': 'An internal error occurred.',
+
+  // Clés API
+  'Clé API invalide, expirée ou révoquée.': 'Invalid, expired or revoked API key.',
+  'Trop de requêtes avec cette clé API. Réessayez dans un instant.':
+    'Too many requests with this API key. Try again in a moment.',
+  "Cette fonction n'est pas accessible avec une clé API.": 'This feature is not available with an API key.',
+  "Cette clé API n'a pas les permissions nécessaires.": 'This API key does not have the required permissions.',
+  'Le nom est requis.': 'The name is required.',
+  'Choisissez au moins une permission.': 'Choose at least one permission.',
+  'Permission inconnue.': 'Unknown permission.',
+  'Durée invalide (30, 90 ou 365 jours).': 'Invalid duration (30, 90 or 365 days).',
+  "Votre rôle ne permet pas d'accorder cette permission.": 'Your role does not allow you to grant this permission.',
+  'Confirmez votre adresse e-mail pour créer une clé API.': 'Confirm your email address to create an API key.',
+  'Vous avez atteint la limite de {max} clés actives dans cet espace.':
+    'You have reached the limit of {max} active keys in this workspace.',
+  'Clé introuvable.': 'Key not found.',
+
+  // Applications connectées et consentement OAuth
+  'Application introuvable.': 'App not found.',
+  'Confirmez votre adresse e-mail pour autoriser une application.': 'Confirm your email address to authorize an app.',
+  "Permission non demandée par l'application.": 'Permission not requested by the app.',
+  "Cette demande d'autorisation est invalide ou a expiré.": 'This authorization request is invalid or has expired.',
+  'Accès refusé à cet espace.': 'Access denied to this workspace.',
+  "Une autre demande d'autorisation est en cours. Réessayez.":
+    'Another authorization request is in progress. Try again.',
+
+  // Serveur MCP
+  'Méthode non autorisée : utilisez POST.': 'Method not allowed: use POST.',
+  'Trop de requêtes MCP. Réessayez dans un instant.': 'Too many MCP requests. Try again in a moment.',
+  "Jeton d'accès OAuth requis.": 'OAuth access token required.',
+  "Jeton d'accès invalide, expiré ou révoqué.": 'Invalid, expired or revoked access token.',
+  "Une clé API n'ouvre pas le serveur MCP : connectez votre assistant par OAuth.":
+    'An API key does not open the MCP server: connect your assistant with OAuth.',
+  'Erreur interne. Réessayez plus tard.': 'Internal error. Try again later.',
+
+  // Quiz et questions : plafond de l'espace, suppression refusée, ajout en lot
+  "Cet espace a atteint le nombre maximal de quiz ({max}). Supprimez des quiz pour en créer d'autres.":
+    'This workspace has reached the maximum number of quizzes ({max}). Delete some quizzes to create new ones.',
+  'Ce quiz a déjà été joué : ses rapports de partie en dépendent. Archivez-le plutôt que de le supprimer.':
+    'This quiz has already been played: its game reports depend on it. Archive it instead of deleting it.',
+  'Cette question a déjà reçu des réponses en partie : les rapports en dépendent, elle ne peut plus être supprimée.':
+    'This question has already received answers in a game: the reports depend on it, so it can no longer be deleted.',
+  'questions doit être un tableau.': 'questions must be an array.',
+  'Trop de questions ({max} max par appel).': 'Too many questions ({max} max per call).',
+  'Ajoutez au moins une question.': 'Add at least one question.',
+  'Question {n} : {message}': 'Question {n}: {message}',
+
+  // Invitations créées par l'API ou par un assistant
+  'Rôle invalide (admin ou member attendu).': 'Invalid role (admin or member expected).',
 } as const satisfies Record<string, string>
 
 export type ServerKey = keyof typeof en
@@ -406,6 +458,61 @@ const es: Record<ServerKey, string> = {
   'exclusion impossible au podium': 'no se puede expulsar a jugadores en el podio',
   'joueur exclu de la partie': 'jugador expulsado de la partida',
   'erreur inconnue': 'error desconocido',
+
+  // Erreur interne (toute réponse de statut 500 ou plus)
+  'Une erreur interne est survenue.': 'Se ha producido un error interno.',
+
+  // Clés API
+  'Clé API invalide, expirée ou révoquée.': 'Clave de API no válida, caducada o revocada.',
+  'Trop de requêtes avec cette clé API. Réessayez dans un instant.':
+    'Demasiadas solicitudes con esta clave de API. Inténtalo de nuevo en un momento.',
+  "Cette fonction n'est pas accessible avec une clé API.": 'Esta función no está disponible con una clave de API.',
+  "Cette clé API n'a pas les permissions nécessaires.": 'Esta clave de API no tiene los permisos necesarios.',
+  'Le nom est requis.': 'El nombre es obligatorio.',
+  'Choisissez au moins une permission.': 'Elige al menos un permiso.',
+  'Permission inconnue.': 'Permiso desconocido.',
+  'Durée invalide (30, 90 ou 365 jours).': 'Duración no válida (30, 90 o 365 días).',
+  "Votre rôle ne permet pas d'accorder cette permission.": 'Tu rol no te permite conceder este permiso.',
+  'Confirmez votre adresse e-mail pour créer une clé API.':
+    'Confirma tu correo electrónico para crear una clave de API.',
+  'Vous avez atteint la limite de {max} clés actives dans cet espace.':
+    'Has alcanzado el límite de {max} claves activas en este espacio de trabajo.',
+  'Clé introuvable.': 'Clave no encontrada.',
+
+  // Applications connectées et consentement OAuth
+  'Application introuvable.': 'Aplicación no encontrada.',
+  'Confirmez votre adresse e-mail pour autoriser une application.':
+    'Confirma tu correo electrónico para autorizar una aplicación.',
+  "Permission non demandée par l'application.": 'Permiso no solicitado por la aplicación.',
+  "Cette demande d'autorisation est invalide ou a expiré.":
+    'Esta solicitud de autorización no es válida o ha caducado.',
+  'Accès refusé à cet espace.': 'Acceso denegado a este espacio de trabajo.',
+  "Une autre demande d'autorisation est en cours. Réessayez.":
+    'Hay otra solicitud de autorización en curso. Inténtalo de nuevo.',
+
+  // Serveur MCP
+  'Méthode non autorisée : utilisez POST.': 'Método no permitido: usa POST.',
+  'Trop de requêtes MCP. Réessayez dans un instant.': 'Demasiadas solicitudes MCP. Inténtalo de nuevo en un momento.',
+  "Jeton d'accès OAuth requis.": 'Se requiere un token de acceso OAuth.',
+  "Jeton d'accès invalide, expiré ou révoqué.": 'Token de acceso no válido, caducado o revocado.',
+  "Une clé API n'ouvre pas le serveur MCP : connectez votre assistant par OAuth.":
+    'Una clave de API no abre el servidor MCP: conecta tu asistente mediante OAuth.',
+  'Erreur interne. Réessayez plus tard.': 'Error interno. Inténtalo de nuevo más tarde.',
+
+  // Quiz et questions : plafond de l'espace, suppression refusée, ajout en lot
+  "Cet espace a atteint le nombre maximal de quiz ({max}). Supprimez des quiz pour en créer d'autres.":
+    'Este espacio de trabajo ha alcanzado el número máximo de quiz ({max}). Elimina algunos quiz para crear otros.',
+  'Ce quiz a déjà été joué : ses rapports de partie en dépendent. Archivez-le plutôt que de le supprimer.':
+    'Este quiz ya se ha jugado: sus informes de partida dependen de él. Archívalo en lugar de eliminarlo.',
+  'Cette question a déjà reçu des réponses en partie : les rapports en dépendent, elle ne peut plus être supprimée.':
+    'Esta pregunta ya ha recibido respuestas en una partida: los informes dependen de ella y ya no se puede eliminar.',
+  'questions doit être un tableau.': 'questions debe ser una lista.',
+  'Trop de questions ({max} max par appel).': 'Demasiadas preguntas ({max} máx. por llamada).',
+  'Ajoutez au moins une question.': 'Añade al menos una pregunta.',
+  'Question {n} : {message}': 'Pregunta {n}: {message}',
+
+  // Invitations créées par l'API ou par un assistant
+  'Rôle invalide (admin ou member attendu).': 'Rol no válido (se espera admin o member).',
 }
 
 export const serverCatalog: { en: Record<ServerKey, string>; es: Record<ServerKey, string> } = { en, es }
@@ -460,7 +567,8 @@ export const authErrorKeys: Readonly<Record<string, ServerKey>> = {
 /**
  * Messages qui n'apparaissent pas sous forme de littéral repérable par le garde-fou : ternaires
  * (routes/demo.ts, packages/auth/src/terms.ts), `super(…)` de `PlayerKickedError`, retours de
- * `mediaQuotaRefusal`. Le test vérifie qu'ils restent des clés du catalogue.
+ * `mediaQuotaRefusal`, constantes de l'accès par OAuth et par MCP. Le test vérifie qu'ils restent des
+ * clés du catalogue.
  */
 export const INDIRECT_MESSAGES: readonly ServerKey[] = [
   "Acceptez les conditions d'utilisation pour lancer la démonstration.",
@@ -475,6 +583,16 @@ export const INDIRECT_MESSAGES: readonly ServerKey[] = [
   'mode multi : utilisateur requis',
   // Repli de `message()` (game-gateway.ts) pour une exception qui n'est pas une Error.
   'erreur inconnue',
+  // Constantes de l'authentification MCP (mcp/auth.ts) et du consentement OAuth (routes/oauth-consent.ts),
+  // dont le nom ne finit pas par `_MESSAGE`.
+  "Jeton d'accès OAuth requis.",
+  "Jeton d'accès invalide, expiré ou révoqué.",
+  "Une clé API n'ouvre pas le serveur MCP : connectez votre assistant par OAuth.",
+  "Cette demande d'autorisation est invalide ou a expiré.",
+  'Accès refusé à cet espace.',
+  "Une autre demande d'autorisation est en cours. Réessayez.",
+  // Texte rendu à l'assistant quand un outil MCP lève (mcp/tooling.ts).
+  'Erreur interne. Réessayez plus tard.',
 ]
 
 const csvEn = {

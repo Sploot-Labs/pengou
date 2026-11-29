@@ -21,6 +21,11 @@
       "types": "./dist/spa-routes.d.ts",
       "default": "./dist/spa-routes.js"
     },
+    "./access": {
+      "development": "./src/access.ts",
+      "types": "./dist/access.d.ts",
+      "default": "./dist/access.js"
+    },
     "./signup-source": {
       "development": "./src/signup-source.ts",
       "types": "./dist/signup-source.d.ts",

@@ -2,11 +2,29 @@ import { describe, it, expect, afterAll, beforeAll, vi } from 'vitest'
 import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { startTestDb, runMigrations, schema } from '@splootlabs/db'
-import { createAuth } from '@splootlabs/auth'
+import { createApiKeyService, createAuth } from '@splootlabs/auth'
 import { createMailer, MemoryMailer, type Mailer } from '@splootlabs/mail'
 import { loadConfig } from '@splootlabs/shared'
 import { buildServer } from './app.js'
 import { registerAuth } from './auth-plugin.js'
+import { authorize, buildTestApp, TEST_CLIENT_ID, tokenRequest } from './testing/test-app.js'
+
+/** Nombre des prochains appels à `revokeAllGrants` qui échouent (panne simulée de la révocation). */
+const grantFailures = { remaining: 0, calls: 0 }
+vi.mock('@splootlabs/db', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@splootlabs/db')>()
+  return {
+    ...actual,
+    revokeAllGrants: (db: Parameters<typeof actual.revokeAllGrants>[0], userId: string) => {
+      grantFailures.calls += 1
+      if (grantFailures.remaining > 0) {
+        grantFailures.remaining -= 1
+        return Promise.reject(new Error('panne simulée, secret pengou_abc'))
+      }
+      return actual.revokeAllGrants(db, userId)
+    },
+  }
+})
 
 let ctx: Awaited<ReturnType<typeof startTestDb>>
 
@@ -136,6 +154,161 @@ describe('e2e : réinitialisation du mot de passe', () => {
     await app.close()
   })
 
+  it('révoque les clés API du titulaire à la réinitialisation', async () => {
+    const mailer = new MemoryMailer()
+    const app = await buildApp(mailer)
+    const holder = 'cles-titulaire@example.com'
+    const other = 'cles-autre@example.com'
+    const ids: Record<string, string> = {}
+    for (const email of [holder, other]) {
+      const res = await post(app, '/api/auth/sign-up/email', { email, password: 'ancien-motdepasse-123', name: 'Cle' })
+      ids[email] = (res.json() as { user: { id: string } }).user.id
+    }
+    const apiKeys = createApiKeyService(
+      ctx.db,
+      createAuth(ctx.db, { secret: 'test-secret-at-least-32-chars-long!!', baseURL: BASE_URL }),
+    )
+    const tenantId = 'default'
+    const mine = await apiKeys.create({
+      userId: ids[holder],
+      tenantId,
+      name: 'A',
+      scopes: ['quizzes:read'],
+      durationDays: 90,
+    })
+    const theirs = await apiKeys.create({
+      userId: ids[other],
+      tenantId,
+      name: 'B',
+      scopes: ['quizzes:read'],
+      durationDays: 90,
+    })
+    expect(await apiKeys.verify(mine.secret)).not.toBeNull()
+
+    const token = await requestResetToken(app, mailer, holder)
+    const reset = await post(app, '/api/auth/reset-password', { newPassword: 'nouveau-motdepasse-456', token })
+    expect(reset.statusCode).toBe(200)
+
+    expect(await apiKeys.verify(mine.secret)).toBeNull()
+    expect(await apiKeys.verify(theirs.secret)).not.toBeNull()
+    await app.close()
+  })
+
+  it('révoque les applications connectées à la réinitialisation', async () => {
+    const mailer = new MemoryMailer()
+    const t = await buildTestApp(ctx, { mailer })
+    const holder = await t.signUp('oauth-titulaire@example.com')
+    const other = await t.signUp('oauth-autre@example.com')
+    // Avec un mailer actif, le consentement exige une adresse confirmée.
+    for (const host of [holder, other]) {
+      await ctx.db.update(schema.user).set({ emailVerified: true }).where(eq(schema.user.id, host.userId))
+    }
+    const connect = (host: typeof holder) =>
+      authorize(t, host.cookie, {
+        scope: 'quizzes:read offline_access',
+        tenantId: host.tenantId,
+        grant: ['quizzes:read'],
+      })
+    const mine = await connect(holder)
+    const theirs = await connect(other)
+    const mcp = (token: string) =>
+      t.app.inject({
+        method: 'POST',
+        url: '/mcp',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          authorization: `Bearer ${token}`,
+        },
+        payload: {
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'initialize',
+          params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'essai', version: '0.0.0' } },
+        },
+      })
+    expect((await mcp(mine.access_token)).statusCode).toBe(200)
+
+    const token = await requestResetToken(t.app, mailer, 'oauth-titulaire@example.com')
+    const reset = await post(t.app, '/api/auth/reset-password', { newPassword: 'nouveau-motdepasse-456', token })
+    expect(reset.statusCode).toBe(200)
+
+    const refresh = (refreshToken: string) =>
+      tokenRequest(t.app, { grant_type: 'refresh_token', refresh_token: refreshToken, client_id: TEST_CLIENT_ID })
+    expect((await refresh(mine.refresh_token!)).statusCode).toBe(400)
+    expect((await mcp(mine.access_token)).statusCode).toBe(401)
+    // L'autre utilisateur n'est pas touché.
+    expect((await mcp(theirs.access_token)).statusCode).toBe(200)
+    expect((await refresh(theirs.refresh_token!)).statusCode).toBe(200)
+    await t.app.close()
+  })
+
+  it('retente une fois une révocation en échec, puis annonce la révocation', async () => {
+    const mailer = new MemoryMailer()
+    const logger = captureLogger()
+    const app = await buildApp(mailer, { logger })
+    const email = 'retente@example.com'
+    const signUp = await post(app, '/api/auth/sign-up/email', { email, password: 'ancien-motdepasse-123', name: 'R' })
+    const userId = (signUp.json() as { user: { id: string } }).user.id
+    const apiKeys = createApiKeyService(
+      ctx.db,
+      createAuth(ctx.db, { secret: 'test-secret-at-least-32-chars-long!!', baseURL: BASE_URL }),
+    )
+    const key = await apiKeys.create({
+      userId,
+      tenantId: 'default',
+      name: 'A',
+      scopes: ['quizzes:read'],
+      durationDays: 90,
+    })
+
+    const token = await requestResetToken(app, mailer, email)
+    grantFailures.remaining = 1
+    grantFailures.calls = 0
+    const reset = await post(app, '/api/auth/reset-password', { newPassword: 'nouveau-motdepasse-456', token })
+    expect(reset.statusCode).toBe(200)
+
+    expect(grantFailures.calls).toBe(2)
+    expect(await apiKeys.verify(key.secret)).toBeNull()
+    await vi.waitFor(() => expect(mailer.sent).toHaveLength(1))
+    expect(mailer.sent[0].text).toContain('ses clés API et applications connectées ont été révoquées')
+    expect(logger.error).not.toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'credentials.revoke-failed' }),
+      expect.any(String),
+    )
+    await app.close()
+  })
+
+  it("dit dans l'avis que la révocation a échoué après la seconde tentative", async () => {
+    const mailer = new MemoryMailer()
+    const logger = captureLogger()
+    const app = await buildApp(mailer, { logger })
+    const email = 'revocation-ratee@example.com'
+    await post(app, '/api/auth/sign-up/email', { email, password: 'ancien-motdepasse-123', name: 'R' })
+
+    const token = await requestResetToken(app, mailer, email)
+    grantFailures.remaining = 2
+    grantFailures.calls = 0
+    const reset = await post(app, '/api/auth/reset-password', { newPassword: 'nouveau-motdepasse-456', token })
+    expect(reset.statusCode).toBe(200)
+    expect(grantFailures.calls).toBe(2)
+
+    await vi.waitFor(() => expect(mailer.sent).toHaveLength(1))
+    const [mail] = mailer.sent
+    expect(mail.kind).toBe('password-changed')
+    expect(mail.text).toContain("n'ont peut-être pas été révoquées")
+    expect(mail.text).toContain('« Accès API et IA » de chacun de vos espaces de travail')
+    expect(mail.text).not.toContain('ont été révoquées')
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'credentials.revoke-failed', attempts: 2, err: 'Error' }),
+      expect.any(String),
+    )
+    const dump = JSON.stringify(logger.error.mock.calls)
+    expect(dump).not.toContain('pengou_abc')
+    expect(dump).not.toContain(email)
+    await app.close()
+  })
+
   it("garde la réinitialisation réussie quand l'e-mail de confirmation échoue", async () => {
     const mailer = new MemoryMailer()
     const logger = captureLogger()
@@ -240,7 +413,14 @@ describe('GET /api/auth-features', () => {
     const app = await buildApp(new MemoryMailer())
     const res = await app.inject({ method: 'GET', url: '/api/auth-features' })
     expect(res.statusCode).toBe(200)
-    expect(res.json()).toEqual({ mailEnabled: true, demoEnabled: false, demoMaxPlayers: 30 })
+    expect(res.json()).toEqual({
+      mailEnabled: true,
+      demoEnabled: false,
+      demoMaxPlayers: 30,
+      apiKeysEnabled: false,
+      mcpEnabled: false,
+      mcpUrl: null,
+    })
     await app.close()
   })
 
@@ -250,7 +430,14 @@ describe('GET /api/auth-features', () => {
     const send = vi.spyOn(mailer, 'send')
     const app = await buildApp(mailer, { logger })
     const res = await app.inject({ method: 'GET', url: '/api/auth-features' })
-    expect(res.json()).toEqual({ mailEnabled: false, demoEnabled: false, demoMaxPlayers: 30 })
+    expect(res.json()).toEqual({
+      mailEnabled: false,
+      demoEnabled: false,
+      demoMaxPlayers: 30,
+      apiKeysEnabled: false,
+      mcpEnabled: false,
+      mcpUrl: null,
+    })
 
     const signUp = await post(app, '/api/auth/sign-up/email', {
       email: 'sans-envoi@example.com',

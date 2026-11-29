@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { QuestionTypeDef } from './types.js'
 
-const payloadSchema = z.object({
+export const pollPayloadSchema = z.object({
   options: z
     .array(z.object({ label: z.string().min(1).max(200) }))
     .min(2)
@@ -9,6 +9,12 @@ const payloadSchema = z.object({
   multiple: z.boolean().default(false),
 })
 export type PollPayload = { options: { label: string }[]; multiple: boolean }
+
+/** Payload valide, montré aux assistants IA (outil MCP `get_context`). */
+export const pollPayloadExample: PollPayload = {
+  options: [{ label: 'Le matin' }, { label: "L'après-midi" }, { label: 'Le soir' }],
+  multiple: false,
+}
 
 const answerSchema = z.object({ optionIndexes: z.array(z.number().int().nonnegative()).min(1).max(6) })
 export type PollAnswer = { optionIndexes: number[] }
@@ -47,7 +53,7 @@ export function pollPercent(votes: number, voters: number): number {
 export const poll: QuestionTypeDef<PollPayload, PollAnswer> = {
   key: 'poll',
   scored: false,
-  validatePayload: (raw) => payloadSchema.parse(raw),
+  validatePayload: (raw) => pollPayloadSchema.parse(raw),
   validateAnswer: (raw) => answerSchema.parse(raw),
   playerView: (p) => ({ options: p.options.map((o) => ({ label: o.label })), multiple: p.multiple }),
   isCorrect: () => false,

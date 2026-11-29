@@ -1,5 +1,27 @@
 import { describe, it, expect } from 'vitest'
-import { validateQuestionPayload, isScoredType } from './index.js'
+import {
+  validateQuestionPayload,
+  isScoredType,
+  questionPayloadExamples,
+  questionPayloadSchemas,
+  questionTypes,
+  type QuestionType,
+} from './index.js'
+
+describe('schémas et exemples de payload', () => {
+  const types = Object.keys(questionTypes) as QuestionType[]
+
+  it.each(types)('%s : son exemple passe validateQuestionPayload et son schéma', (type) => {
+    const example = questionPayloadExamples[type]
+    expect(() => validateQuestionPayload(type, example)).not.toThrow()
+    expect(questionPayloadSchemas[type].safeParse(example).success).toBe(true)
+  })
+
+  it('couvre chaque type de question, et aucun autre', () => {
+    expect(Object.keys(questionPayloadSchemas).sort()).toEqual([...types].sort())
+    expect(Object.keys(questionPayloadExamples).sort()).toEqual([...types].sort())
+  })
+})
 
 describe('validateQuestionPayload', () => {
   it('mcq : accepte 4 options avec ≥1 correcte', () => {

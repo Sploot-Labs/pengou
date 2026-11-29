@@ -1,12 +1,33 @@
+import type { z } from 'zod'
 import type { QuestionType, QuestionTypeDef } from './types.js'
-import { mcq } from './mcq.js'
-import { truefalse } from './truefalse.js'
-import { text } from './text.js'
-import { slider } from './slider.js'
-import { wordcloud } from './wordcloud.js'
-import { poll } from './poll.js'
+import { mcq, mcqPayloadExample, mcqPayloadSchema } from './mcq.js'
+import { truefalse, truefalsePayloadExample, truefalsePayloadSchema } from './truefalse.js'
+import { text, textPayloadExample, textPayloadSchema } from './text.js'
+import { slider, sliderPayloadExample, sliderPayloadSchema } from './slider.js'
+import { wordcloud, wordcloudPayloadExample, wordcloudPayloadSchema } from './wordcloud.js'
+import { poll, pollPayloadExample, pollPayloadSchema } from './poll.js'
 
 export const questionTypes: Record<QuestionType, QuestionTypeDef> = { mcq, truefalse, text, slider, wordcloud, poll }
+
+/** Schéma zod du payload de chaque type : structure et bornes, pour décrire l'entrée des outils MCP. */
+export const questionPayloadSchemas: Record<QuestionType, z.ZodType> = {
+  mcq: mcqPayloadSchema,
+  truefalse: truefalsePayloadSchema,
+  text: textPayloadSchema,
+  slider: sliderPayloadSchema,
+  wordcloud: wordcloudPayloadSchema,
+  poll: pollPayloadSchema,
+}
+
+/** Un payload valide par type, montré aux assistants IA avec le schéma. */
+export const questionPayloadExamples: Record<QuestionType, unknown> = {
+  mcq: mcqPayloadExample,
+  truefalse: truefalsePayloadExample,
+  text: textPayloadExample,
+  slider: sliderPayloadExample,
+  wordcloud: wordcloudPayloadExample,
+  poll: pollPayloadExample,
+}
 
 export function isScoredType(type: QuestionType): boolean {
   return questionTypes[type].scored

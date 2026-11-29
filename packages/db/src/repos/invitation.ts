@@ -3,6 +3,7 @@ import { hasPermission, type Role } from '@splootlabs/shared'
 import type { Db } from '../client.js'
 import type { TenantScope } from '../tenant.js'
 import { schema } from '../index.js'
+import { revokeLeftoverCredentials } from './credentials.js'
 
 /**
  * Invitations (Slice 3). Deux familles d'opérations :
@@ -215,6 +216,9 @@ export async function acceptInvitation(
       .limit(1)
     if (existing) throw new InvitationError('already_member')
 
+    // Un retrait antérieur dont la révocation aurait échoué laisserait des clés et des autorisations
+    // que la nouvelle appartenance rendrait valables : elles sont supprimées ici, dans la transaction.
+    await revokeLeftoverCredentials(tx, input.userId, inv.tenantId)
     await tx.insert(schema.membership).values({ userId: input.userId, tenantId: inv.tenantId, role: inv.role })
     const consumed = await tx
       .update(schema.invitation)

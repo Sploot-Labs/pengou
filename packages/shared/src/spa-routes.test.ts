@@ -16,6 +16,7 @@ describe('isSpaRoute', () => {
     '/invitations/jeton',
     '/screen/7f0c',
     '/credits',
+    '/docs/api',
     '/Join',
   ])('reconnaît %s', (path) => {
     expect(isSpaRoute(path)).toBe(true)
@@ -29,6 +30,7 @@ describe('isSpaRoute', () => {
     '/sitemap.xml',
     '/favicon.ico',
     '/.well-known/security.txt',
+    '/docs',
     '/quizzes',
     '/quizzes/',
     '/quizzes//',

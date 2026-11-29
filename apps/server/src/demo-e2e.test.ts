@@ -318,6 +318,7 @@ describe('POST /api/demo', () => {
     })
     const res = await post(ACCEPT, { target: failing })
     expect(res.statusCode).toBe(500)
+    expect(res.json()).toEqual({ error: 'Une erreur interne est survenue.' })
     expect(await guestCount()).toBe(before)
     await failing.close()
   })

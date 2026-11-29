@@ -36,46 +36,50 @@ export function registerMediaRoutes(app: FastifyInstance, deps: Deps): void {
       limits: { fileSize: MEDIA_MAX_BYTES, files: 1, fields: 10, fieldSize: 1024 },
     })
 
-    scope.post('/api/media', { preHandler: requireUser }, async (request, reply) => {
-      const context = await resolveContextOr403(request, reply, systemDb, config)
-      if (!context) return
-      if (!UUID.test(context.tenantId)) throw new Error('Identifiant de tenant inattendu.')
+    scope.post(
+      '/api/media',
+      { preHandler: requireUser, config: { scopes: ['media:write'] } },
+      async (request, reply) => {
+        const context = await resolveContextOr403(request, reply, systemDb, config)
+        if (!context) return
+        if (!UUID.test(context.tenantId)) throw new Error('Identifiant de tenant inattendu.')
 
-      if (!request.isMultipart()) return reply.code(400).send({ error: 'Aucun fichier reçu.' })
-      const data = await request.file()
-      if (!data) return reply.code(400).send({ error: 'Aucun fichier reçu.' })
+        if (!request.isMultipart()) return reply.code(400).send({ error: 'Aucun fichier reçu.' })
+        const data = await request.file()
+        if (!data) return reply.code(400).send({ error: 'Aucun fichier reçu.' })
 
-      let bytes: Buffer
-      try {
-        bytes = await data.toBuffer()
-      } catch (e) {
-        if (e instanceof scope.multipartErrors.RequestFileTooLargeError) {
+        let bytes: Buffer
+        try {
+          bytes = await data.toBuffer()
+        } catch (e) {
+          if (e instanceof scope.multipartErrors.RequestFileTooLargeError) {
+            return reply.code(413).send({ error: 'Image trop lourde (2 Mo max).' })
+          }
+          throw e
+        }
+        if (data.file.truncated || bytes.length > MEDIA_MAX_BYTES) {
           return reply.code(413).send({ error: 'Image trop lourde (2 Mo max).' })
         }
-        throw e
-      }
-      if (data.file.truncated || bytes.length > MEDIA_MAX_BYTES) {
-        return reply.code(413).send({ error: 'Image trop lourde (2 Mo max).' })
-      }
 
-      const kind = sniffImageType(bytes)
-      if (!kind) {
-        return reply.code(415).send({ error: 'Format non pris en charge (PNG, JPEG, WebP ou GIF).' })
-      }
+        const kind = sniffImageType(bytes)
+        if (!kind) {
+          return reply.code(415).send({ error: 'Format non pris en charge (PNG, JPEG, WebP ou GIF).' })
+        }
 
-      const dir = join(config.mediaDir, context.tenantId)
-      const refusal = await mediaQuotaRefusal(dir, bytes.length, {
-        tenancyMode: config.tenancyMode,
-        mailEnabled: deps.mailEnabled === true,
-        emailVerified: request.user.emailVerified,
-        quotaBytes: config.mediaQuotaBytes,
-      })
-      if (refusal) return reply.code(403).send({ error: refusal })
+        const dir = join(config.mediaDir, context.tenantId)
+        const refusal = await mediaQuotaRefusal(dir, bytes.length, {
+          tenancyMode: config.tenancyMode,
+          mailEnabled: deps.mailEnabled === true,
+          emailVerified: request.user.emailVerified,
+          quotaBytes: config.mediaQuotaBytes,
+        })
+        if (refusal) return reply.code(403).send({ error: refusal })
 
-      const fileName = `${randomUUID()}.${kind}`
-      await mkdir(dir, { recursive: true })
-      await writeFile(join(dir, fileName), bytes, { flag: 'wx' })
-      return reply.code(201).send({ url: `/uploads/${context.tenantId}/${fileName}` })
-    })
+        const fileName = `${randomUUID()}.${kind}`
+        await mkdir(dir, { recursive: true })
+        await writeFile(join(dir, fileName), bytes, { flag: 'wx' })
+        return reply.code(201).send({ url: `/uploads/${context.tenantId}/${fileName}` })
+      },
+    )
   })
 }

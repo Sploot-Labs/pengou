@@ -9,10 +9,11 @@ import {
   runMigrations,
   ensureDefaultTenant,
   pingDb,
+  purgeUnusedMetadataClients,
   syncLibrary,
 } from '@splootlabs/db'
 import { readCatalog } from '@splootlabs/library'
-import { createAuth, enabledSocialProviders } from '@splootlabs/auth'
+import { createAuth, enabledSocialProviders, hasOAuthProvider } from '@splootlabs/auth'
 import { createMailer } from '@splootlabs/mail'
 import { createEngine, generatePin } from '@splootlabs/game'
 import { buildServer } from './app.js'
@@ -20,6 +21,7 @@ import { applyAppRolePassword } from './app-role.js'
 import { registerAuth } from './auth-plugin.js'
 import { registerEditor } from './editor.js'
 import { registerLegal } from './legal.js'
+import { mcpResourceUrl } from './oauth-discovery.js'
 import { attachRealtime } from './realtime.js'
 import { registerGameGateway } from './game-gateway.js'
 import { PersistentSessionStore } from './persistent-store.js'
@@ -65,6 +67,12 @@ if (config.nodeEnv === 'production' && config.mail.transport === 'smtp' && !conf
   app.log.warn('SMTP_REQUIRE_TLS=false : les e-mails sont envoyés en SMTP sans TLS obligatoire.')
 }
 
+if (config.access.mcpBlockedByInsecureUrl) {
+  app.log.warn(
+    'BETTER_AUTH_URL est en HTTP hors adresse de bouclage : OAuth et MCP sont désactivés, les clés API restent utilisables.',
+  )
+}
+
 const auth = createAuth(systemDb, {
   // En dev, `BETTER_AUTH_SECRET` peut être absent : on retombe sur `SESSION_SECRET`
   // (déjà requis, min 16 caractères) plutôt que d'échouer au démarrage.
@@ -79,8 +87,19 @@ const auth = createAuth(systemDb, {
   emailDomainCheck: config.emailDomainCheck,
   logger: app.log,
   termsVersion: config.legal?.termsVersion,
+  // Serveur d'autorisation OAuth du MCP : `config.access.mcp` est faux si MCP_ENABLED=false ou si
+  // BETTER_AUTH_URL est en HTTP hors bouclage (le plugin refuserait la ressource).
+  mcp: config.access.mcp
+    ? { resource: mcpResourceUrl(config.authUrl), dynamicClientRegistration: config.access.dynamicClientRegistration }
+    : undefined,
 })
-await registerAuth(app, auth, { legal: config.legal, mailEnabled: mailer.enabled, demo: config.demo })
+await registerAuth(app, auth, {
+  legal: config.legal,
+  mailEnabled: mailer.enabled,
+  demo: config.demo,
+  access: config.access,
+  authUrl: config.authUrl,
+})
 registerLegal(app, { db: systemDb, auth, legal: config.legal })
 // Bibliothèque de questions : lecture du catalogue (livré + dossier d'instance) puis synchronisation
 // en base. Une erreur sur le catalogue livré lève ici et fait échouer le démarrage, comme une
@@ -139,8 +158,23 @@ const purgeGuests = (): Promise<void> =>
     },
     (err) => app.log.error(err, 'purge des hôtes invités échouée'),
   )
-void purgeGuests()
-const guestPurgeTimer = setInterval(() => void purgeGuests(), 3_600_000)
+// Même rythme pour les clients OAuth à document de métadonnées restés sans activité un jour durant
+// (relecture du document, ou écran de consentement) : le fournisseur les enregistre dès une demande
+// d'autorisation anonyme.
+const oauthLoaded = config.access.mcp && hasOAuthProvider(auth)
+const purgeOAuthClients = (): Promise<void> =>
+  purgeUnusedMetadataClients(systemDb, new Date(Date.now() - 86_400_000)).then(
+    (purged) => {
+      if (purged > 0) app.log.info({ purged }, 'clients OAuth inutilisés purgés')
+    },
+    (err) => app.log.error(err, 'purge des clients OAuth inutilisés échouée'),
+  )
+const hourlyPurge = (): void => {
+  void purgeGuests()
+  if (oauthLoaded) void purgeOAuthClients()
+}
+hourlyPurge()
+const guestPurgeTimer = setInterval(hourlyPurge, 3_600_000)
 guestPurgeTimer.unref()
 
 // En production, le build du SPA est copié à côté du serveur (voir Dockerfile).

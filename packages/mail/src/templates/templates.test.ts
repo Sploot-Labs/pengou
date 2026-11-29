@@ -39,7 +39,7 @@ const cases = [
   },
   {
     nom: 'mot de passe modifié',
-    make: (u: string) => passwordChangedMail({ baseUrl, url: u }),
+    make: (u: string) => passwordChangedMail({ baseUrl, url: u, credentialsRevoked: true }),
     subject: 'Votre mot de passe Pengou a été modifié',
     title: 'Votre mot de passe a été modifié',
   },
@@ -100,10 +100,62 @@ describe('invitation', () => {
 describe('mot de passe modifié', () => {
   it("dit quoi faire si le changement n'est pas du titulaire, sans jeton dans le lien", () => {
     const lien = 'https://app.pengou.fr/forgot-password'
-    const mail = passwordChangedMail({ baseUrl, url: lien })
+    const mail = passwordChangedMail({ baseUrl, url: lien, credentialsRevoked: true })
     expect(mail.text).toContain("Si ce n'est pas vous")
     expect(mail.html).toContain('Si ce n&#39;est pas vous')
     expect(mail.text).toContain(lien)
+  })
+  it('annonce aussi la révocation des clés API et des applications connectées', () => {
+    const phrase =
+      'Par sécurité, tous les appareils connectés à ce compte ont été déconnectés, et ses clés API et applications connectées ont été révoquées.'
+    const mail = passwordChangedMail({
+      baseUrl,
+      url: 'https://app.pengou.fr/forgot-password',
+      credentialsRevoked: true,
+    })
+    expect(mail.text).toContain(phrase)
+    expect(mail.html).toContain(phrase)
+  })
+  it("en cas d'échec, même partiel, n'affirme ni la révocation ni son absence, et dit où vérifier", () => {
+    const mail = passwordChangedMail({
+      baseUrl,
+      url: 'https://app.pengou.fr/forgot-password',
+      credentialsRevoked: false,
+    })
+    const appareils = 'Par sécurité, tous les appareils connectés à ce compte ont été déconnectés.'
+    const echec =
+      "En revanche, certaines clés API ou applications connectées de ce compte n'ont peut-être pas été révoquées : vérifiez l'écran « Accès API et IA » de chacun de vos espaces de travail dans Pengou."
+    for (const [corps, echappe] of [
+      [mail.text, (s: string) => s],
+      [mail.html, escapeHtml],
+    ] as const) {
+      expect(corps).toContain(echappe(appareils))
+      expect(corps).toContain(echappe(echec))
+      expect(corps).not.toContain('ont été révoquées')
+      expect(corps).not.toContain('pas pu être révoquées')
+    }
+  })
+})
+
+describe('mot de passe modifié, appareils déconnectés', () => {
+  const url = 'https://app.pengou.fr/forgot-password'
+  it.each([
+    [
+      'others',
+      true,
+      'Par sécurité, les autres appareils connectés à ce compte ont été déconnectés, et ses clés API et applications connectées ont été révoquées.',
+    ],
+    ['none', true, 'Par sécurité, les clés API et les applications connectées de ce compte ont été révoquées.'],
+    [
+      'none',
+      false,
+      "Attention, certaines clés API ou applications connectées de ce compte n'ont peut-être pas été révoquées : vérifiez l'écran « Accès API et IA » de chacun de vos espaces de travail dans Pengou.",
+    ],
+  ] as const)('signedOut %s, révocation %s', (signedOut, credentialsRevoked, phrase) => {
+    const mail = passwordChangedMail({ baseUrl, url, credentialsRevoked, signedOut })
+    expect(mail.text).toContain(phrase)
+    expect(mail.html).toContain(escapeHtml(phrase))
+    if (signedOut === 'none') expect(mail.text).not.toContain('appareils')
   })
 })
 
@@ -148,7 +200,7 @@ describe('langues des gabarits', () => {
   const makers = {
     verify: (lang: Lang) => verifyEmailMail({ baseUrl, url, lang }),
     reset: (lang: Lang) => resetPasswordMail({ baseUrl, url, lang }),
-    changed: (lang: Lang) => passwordChangedMail({ baseUrl, url, lang }),
+    changed: (lang: Lang) => passwordChangedMail({ baseUrl, url, credentialsRevoked: true, lang }),
     invitation: (lang: Lang) => inv({ lang }),
   }
   const expected: Record<keyof typeof makers, Record<Lang, { subject: string; title: string }>> = {
