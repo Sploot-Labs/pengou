@@ -22,20 +22,20 @@
     "@splootlabs/db": "workspace:*",
     "@splootlabs/mail": "workspace:*",
     "@splootlabs/shared": "workspace:*",
-    "@better-auth/api-key": "1.7.18",
-    "@better-auth/cimd": "1.7.18",
-    "@better-auth/mcp": "1.7.18",
-    "@better-auth/oauth-provider": "1.7.18",
-    "@better-auth/core": "1.7.18",
+    "@better-auth/api-key": "1.7.28",
+    "@better-auth/cimd": "1.7.28",
+    "@better-auth/mcp": "1.7.28",
+    "@better-auth/oauth-provider": "1.7.28",
+    "@better-auth/core": "1.7.28",
     "@better-auth/utils": "0.5.1",
     "@better-fetch/fetch": "1.3.3",
-    "better-call": "1.4.5",
-    "kysely": "0.29.8",
-    "better-auth": "1.7.18"
+    "better-call": "1.4.6",
+    "kysely": "0.29.9",
+    "better-auth": "1.7.28"
   },
   "devDependencies": {
     "@better-auth/cli": "^1.4.21",
-    "@types/node": "^18.0.0 || >=20.0.0",
+    "@types/node": "^24.19.4",
     "drizzle-orm": "^0.45.4"
   }
 }
