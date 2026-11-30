@@ -148,7 +148,8 @@ describe('HostLive, questions de la salle', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tout garder' }))
     await waitFor(() => expect(mockEmitAck).toHaveBeenCalledWith('host:qnaKeepAll', {}))
     const open = screen.getByRole('button', { name: 'Ouvrir le vote' })
-    expect(open).toBeEnabled()
+    // « Tout garder » désactive les boutons jusqu'à l'accusé de réception : attendre qu'ils reviennent.
+    await waitFor(() => expect(open).toBeEnabled())
     fireEvent.click(open)
     await waitFor(() => expect(mockEmitAck).toHaveBeenCalledWith('host:qnaOpenVote', {}))
   })
