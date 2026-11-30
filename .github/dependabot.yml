@@ -21,6 +21,12 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      # Les étapes init et analyze de CodeQL doivent avoir la même version : séparées, chaque
+      # PR échoue (« Loaded a configuration file for version … but running version … »).
+      codeql-action:
+        patterns:
+          - 'github/codeql-action/*'
 
   - package-ecosystem: docker
     directory: /
