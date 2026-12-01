@@ -44,6 +44,7 @@ export class SmtpMailer implements Mailer {
         subject: mail.subject,
         text: mail.text,
         html: mail.html,
+        ...(mail.headers ? { headers: mail.headers } : {}),
       })
     } catch (err) {
       // Seul le code nodemailer est conservé : le message peut citer l'hôte ou des identifiants.

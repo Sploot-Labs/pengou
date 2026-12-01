@@ -36,6 +36,7 @@ import {
 import { DEFAULT_LANG, matchLang, type Lang } from '@splootlabs/shared/i18n'
 import { revokeAllCredentialsWithRetry } from './credentials.js'
 import { applySignupSource } from './signup-source.js'
+import { applyUserPreferences } from './user-preferences.js'
 import { applyTermsOnUserCreate } from './terms.js'
 
 export type AuthConfig = {
@@ -355,6 +356,13 @@ export function createAuth(db: Db, config: AuthConfig) {
         // navigateur dans l'utilisateur de la session (`returned: false`). Elle ne sert qu'à
         // l'export agrégé de l'exploitant.
         signupSource: { type: 'string', required: false, input: false, returned: false },
+        // Langue de l'interface et fuseau du navigateur : lus par le serveur dans `interfaceLang` et
+        // `browserTimeZone` à l'inscription (voir user-preferences.ts), jamais fixés directement par
+        // le client. `emailsOptOutAt` (désinscription des e-mails que Pengou envoie de lui-même, comme
+        // les demandes d'avis, pas des messages liés au compte) reste côté serveur.
+        lang: { type: 'string', required: false, input: false },
+        timeZone: { type: 'string', required: false, input: false },
+        emailsOptOutAt: { type: 'date', required: false, input: false, returned: false },
       },
     },
     databaseHooks: {
@@ -362,7 +370,7 @@ export function createAuth(db: Db, config: AuthConfig) {
         create: {
           before: async (user, context) => {
             const { data } = applyTermsOnUserCreate(config.termsVersion, user, context)
-            return { data: applySignupSource(data, context) }
+            return { data: applyUserPreferences(applySignupSource(data, context), context) }
           },
           // Better Auth v1.6.24 (@better-auth/core init-options.ts) : la signature réelle
           // est `after?: (user, context: GenericEndpointContext | null) => Promise<void>`

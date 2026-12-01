@@ -20,6 +20,8 @@ export const SPA_ROUTES = [
   '/access',
   '/oauth/consent',
   '/invitations/:token',
+  '/avis/:token',
+  '/desinscription/:token',
   '/join',
   '/play',
   '/screen/:sessionId',

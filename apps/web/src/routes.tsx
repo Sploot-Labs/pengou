@@ -22,6 +22,8 @@ import { Signup } from './screens/Signup'
 import { ApiAccess } from './screens/ApiAccess'
 import { ApiDocs } from './screens/ApiDocs'
 import { AcceptInvitation } from './screens/AcceptInvitation'
+import { FeedbackFromEmail } from './screens/FeedbackFromEmail'
+import { Unsubscribe } from './screens/Unsubscribe'
 import { WorkspaceSettings } from './screens/WorkspaceSettings'
 import { ThemeProvider } from './theme/ThemeProvider'
 
@@ -196,6 +198,16 @@ export const router = createBrowserRouter([
         // token est la capacité), et un invité sans compte doit pouvoir voir puis s'inscrire.
         path: '/invitations/:token',
         element: <AcceptInvitation />,
+      },
+      {
+        // Avis laissé depuis l'e-mail du lendemain : PUBLIC, le jeton est la capacité. Pas d'en-tête connecté.
+        path: '/avis/:token',
+        element: <FeedbackFromEmail />,
+      },
+      {
+        // Confirmation de désinscription des e-mails que Pengou envoie de lui-même : PUBLIQUE, rien n'est appelé avant le clic.
+        path: '/desinscription/:token',
+        element: <Unsubscribe />,
       },
       {
         path: '/join',

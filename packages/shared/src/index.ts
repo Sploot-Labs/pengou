@@ -5,6 +5,7 @@ export { hasPermission, ROLE_CAPABILITIES } from './authz.js'
 export type { Role, Capability } from './authz.js'
 export { suggestEmailDomain } from './email-suggest.js'
 export { isSpaRoute, SPA_ROUTES } from './spa-routes.js'
+export { isTimeZone } from './time-zone.js'
 export { normalizeSignupSource, SIGNUP_SOURCE_MAX } from './signup-source.js'
 export {
   SCOPES,

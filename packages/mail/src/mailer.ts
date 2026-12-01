@@ -3,9 +3,23 @@ import { BrevoMailer } from './brevo.js'
 import { maskTokens, recipientDomain } from './mask.js'
 import { SmtpMailer } from './smtp.js'
 
-export type MailKind = 'invitation' | 'reset-password' | 'password-changed' | 'verify-email'
+export type MailKind =
+  | 'invitation'
+  | 'reset-password'
+  | 'password-changed'
+  | 'verify-email'
+  | 'feedback-request'
+  | 'feedback'
 
-export type OutgoingMail = { to: string; subject: string; text: string; html: string; kind: MailKind }
+export type OutgoingMail = {
+  to: string
+  subject: string
+  text: string
+  html: string
+  kind: MailKind
+  /** En-têtes supplémentaires (List-Unsubscribe, etc.). */
+  headers?: Record<string, string>
+}
 
 export interface Mailer {
   readonly enabled: boolean

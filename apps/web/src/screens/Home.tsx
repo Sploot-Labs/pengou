@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { signOut, useSession } from '../api/auth'
+import { fetchFeedbackStatus } from '../api/feedback'
 import { useAuthFeatures } from '../api/features'
 import { ApiError } from '../api/client'
 import { archiveQuiz, createExampleQuiz, createQuiz, listQuizzes, restoreQuiz, type QuizListItem } from '../api/quizzes'
@@ -9,6 +10,8 @@ import { Reveal } from '../motion/index.js'
 import { useLaunchGame } from '../realtime/useLaunchGame'
 import { AppHeader } from '../ui/AppHeader.js'
 import { ConfirmDialog } from '../ui/ConfirmDialog.js'
+import { FeedbackDialog } from '../ui/feedback/FeedbackDialog.js'
+import { FeedbackPrompt } from '../ui/feedback/FeedbackPrompt.js'
 import { isQuizLimitError, QuizLimitNotice } from '../ui/QuizLimitNotice.js'
 import { WorkspaceSwitcher } from '../ui/WorkspaceSwitcher.js'
 import { AnswerShape, Button } from '../ui'
@@ -103,7 +106,8 @@ function formatQuestionCount(count: number): string {
 export function Home() {
   useT()
   const navigate = useNavigate()
-  const { refresh: refreshSession } = useSession()
+  const { refresh: refreshSession, user } = useSession()
+  const isAnonymous = user?.isAnonymous === true
   const { apiKeysEnabled, mcpEnabled } = useAuthFeatures()
   const [signingOut, setSigningOut] = useState(false)
   // Task 7: "Lancer" on a quiz card reuses the SAME shared socket as
@@ -214,6 +218,24 @@ export function Home() {
     }
   }
 
+  // --- Avis des utilisateurs -------------------------------------------------------
+  // Le serveur dit s'il faut proposer l'encart (deux parties jouées, pas de refus récent). Demandé une
+  // seule fois, une fois la liste des quiz chargée pour ne pas concurrencer l'affichage principal ;
+  // un échec reste silencieux (l'encart est un plus, jamais une erreur). Jamais pour un compte anonyme.
+  const [feedbackPrompt, setFeedbackPrompt] = useState(false)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const feedbackRequested = useRef(false)
+
+  useEffect(() => {
+    if (quizzesLoading || isAnonymous || feedbackRequested.current) return
+    feedbackRequested.current = true
+    fetchFeedbackStatus()
+      .then((status) => {
+        if (status.prompt) setFeedbackPrompt(true)
+      })
+      .catch(() => {})
+  }, [quizzesLoading, isAnonymous])
+
   // --- Archivage --------------------------------------------------------------
   // Un quiz archivé quitte « Mes quiz » (non lançable) mais ses parties et rapports restent :
   // il rejoint la section « Archivés », chargée paresseusement à sa première ouverture.
@@ -314,7 +336,7 @@ export function Home() {
 
   return (
     <div className="ab-shell">
-      <div aria-hidden={archiveTarget ? true : undefined}>
+      <div aria-hidden={archiveTarget || feedbackOpen ? true : undefined}>
         <AppHeader
           brandline={
             <span className="host-brandline__tagline">
@@ -341,7 +363,7 @@ export function Home() {
         className="ab-shell__main"
         id="contenu-principal"
         tabIndex={-1}
-        aria-hidden={archiveTarget ? true : undefined}
+        aria-hidden={archiveTarget || feedbackOpen ? true : undefined}
       >
         <section className="home-hero">
           <div>
@@ -363,6 +385,15 @@ export function Home() {
             {creatingQuiz ? t('Annuler') : t('+ Nouveau quiz')}
           </Button>
         </section>
+
+        {feedbackPrompt && !isAnonymous && (
+          // La hauteur s'anime (0fr vers 1fr) pour que « Mes quiz » glisse au lieu de sauter sous le pointeur.
+          <div className="feedback-slot" data-testid="feedback-slot">
+            <div className="feedback-slot__inner">
+              <FeedbackPrompt onClose={() => setFeedbackPrompt(false)} />
+            </div>
+          </div>
+        )}
 
         <section aria-labelledby="home-quizzes-heading" style={{ marginBottom: 'var(--space-6)' }}>
           <div className="home-section__header">
@@ -625,11 +656,23 @@ export function Home() {
             )
           })()}
         </section>
+
+        {!isAnonymous && (
+          <p className="home-feedback-link">
+            <Button variant="ghost" type="button" onClick={() => setFeedbackOpen(true)}>
+              {t('Donner mon avis')}
+            </Button>
+          </p>
+        )}
       </main>
 
       <p className="visually-hidden" role="status" aria-live="polite">
         {announcement}
       </p>
+
+      {feedbackOpen && (
+        <FeedbackDialog onClose={() => setFeedbackOpen(false)} onSent={() => setFeedbackPrompt(false)} />
+      )}
 
       {archiveTarget && (
         <ConfirmDialog

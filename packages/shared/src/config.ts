@@ -112,6 +112,9 @@ const EnvSchema = z.object({
   MAIL_FROM: optionalMail(z.string().min(1)),
   // Adresse de réponse, optionnelle.
   MAIL_REPLY_TO: optionalMail(z.string().min(1)),
+  // Adresse de l'exploitant qui reçoit une notification à chaque avis d'utilisateur. Vide ou
+  // absente : aucune notification.
+  FEEDBACK_EMAIL: emptyAsUndefined(z.string().email('FEEDBACK_EMAIL doit être une adresse e-mail valide.')),
   // Transport smtp : serveur, port (587 par défaut) et identifiants (les deux ou aucun).
   SMTP_HOST: optionalMail(z.string().min(1)),
   SMTP_PORT: z.preprocess(blankAsUndefined, z.coerce.number().int().positive().default(587)),
@@ -200,6 +203,8 @@ export type AppConfig = {
     rateLimitPerMinute: number
   }
   mail: MailConfig
+  /** Adresse de l'exploitant notifiée à chaque avis d'utilisateur, ou null. */
+  feedbackEmail: string | null
   /** Contrôle DNS du domaine des e-mails ('auto' résolu : vrai si un transport est configuré). */
   emailDomainCheck: boolean
   /** Acceptation des CGU à l'inscription et revalidation à chaque nouvelle version. */
@@ -328,6 +333,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       rateLimitPerMinute: parsed.API_RATE_LIMIT_PER_MINUTE,
     },
     mail,
+    feedbackEmail: parsed.FEEDBACK_EMAIL ?? null,
     emailDomainCheck:
       parsed.EMAIL_DOMAIN_CHECK === 'auto' ? mail.transport !== 'none' : parsed.EMAIL_DOMAIN_CHECK === 'true',
     legal,

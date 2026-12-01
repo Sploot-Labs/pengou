@@ -2,6 +2,8 @@ import type { Lang } from '@splootlabs/shared/i18n'
 import { describe, expect, it } from 'vitest'
 import {
   escapeHtml,
+  feedbackNotificationMail,
+  feedbackRequestMail,
   invitationMail,
   passwordChangedMail,
   resetPasswordMail,
@@ -244,5 +246,137 @@ describe('langues des gabarits', () => {
     expect(inv({ lang: 'es' }).text).toContain('11 de noviembre de 2026')
     expect(inv({ lang: 'en' }).html).toContain('Role: member')
     expect(inv({ lang: 'es', role: 'admin' }).html).toContain('Rol: administrador')
+  })
+})
+
+describe('feedbackRequestMail', () => {
+  const stars = [1, 2, 3, 4, 5].map((n) => `${baseUrl}/avis/tok?note=${n}&lang=fr`) as [
+    string,
+    string,
+    string,
+    string,
+    string,
+  ]
+  const unsubscribeUrl = `${baseUrl}/desinscription/tok`
+  const make = (over: Partial<Parameters<typeof feedbackRequestMail>[0]> = {}) =>
+    feedbackRequestMail({ baseUrl, name: 'Camille', starUrls: stars, unsubscribeUrl, ...over })
+
+  it("cinq liens d'étoiles en HTML et cinq adresses dans le texte, dans l'ordre 1 à 5", () => {
+    const mail = make()
+    let from = 0
+    for (const [i, star] of stars.entries()) {
+      const at = mail.html.indexOf(`href="${escapeHtml(star)}"`, from)
+      expect(at).toBeGreaterThan(-1)
+      expect(mail.html.slice(at, at + 400)).toContain(`&#9733;${i + 1}`)
+      from = at + 1
+    }
+    let t = 0
+    for (const star of stars) {
+      const at = mail.text.indexOf(star, t)
+      expect(at).toBeGreaterThan(-1)
+      t = at + star.length
+    }
+    expect(mail.html).not.toContain('Le bouton ne fonctionne pas')
+    expect(mail.text).not.toContain('Ouvrez ce lien')
+  })
+
+  it('lien de désinscription dans le pied, en HTML et en texte', () => {
+    const mail = make()
+    expect(mail.html).toContain(`href="${unsubscribeUrl}"`)
+    expect(mail.html.indexOf('Ne plus recevoir')).toBeGreaterThan(mail.html.indexOf('Pengou, des quiz en direct'))
+    expect(mail.text).toContain('Ne plus recevoir ces messages')
+    expect(mail.text).toContain(unsubscribeUrl)
+  })
+
+  it('objet en fr, en et es', () => {
+    expect(make().subject).toBe("Deux parties sur Pengou, qu'en avez-vous pensé ?")
+    expect(make({ lang: 'en' }).subject).toBe('Two games on Pengou, what did you think?')
+    expect(make({ lang: 'es' }).subject).toBe('Dos partidas en Pengou, ¿qué te han parecido?')
+    expect(make({ lang: 'en' }).html).toContain('<html lang="en">')
+    expect(make({ lang: 'es' }).text).toContain('Dejar de recibir estos mensajes')
+    expect(make({ lang: 'en' }).text).toContain('Stop receiving these messages')
+    for (const lang of ['fr', 'en', 'es'] as const) {
+      const mail = make({ lang })
+      for (const s of [mail.text, mail.html, mail.subject]) expect(s).not.toMatch(/[·—–]/)
+    }
+  })
+
+  it('salue par le nom dans chaque langue', () => {
+    expect(make().text).toContain('Bonjour Camille,')
+    expect(make({ lang: 'en' }).text).toContain('Hello Camille,')
+    expect(make({ lang: 'es' }).text).toContain('Hola Camille,')
+  })
+
+  it('échappe le nom', () => {
+    const mail = make({ name: '<b>Camille</b>' })
+    expect(mail.html).not.toContain('<b>Camille</b>')
+    expect(mail.html).toContain('&lt;b&gt;Camille&lt;/b&gt;')
+  })
+
+  it("refuse une adresse d'étoile ou de désinscription hors de baseUrl", () => {
+    expect(() => make({ starUrls: [stars[0], stars[1], bad, stars[3], stars[4]] })).toThrow()
+    expect(() => make({ unsubscribeUrl: bad })).toThrow()
+  })
+
+  it('les gabarits existants gardent leur bouton', () => {
+    const mail = inv()
+    expect(mail.html).toContain('Rejoindre l&#39;espace')
+    expect(mail.html).toContain('Le bouton ne fonctionne pas ?')
+    expect(mail.html).not.toContain('Ne plus recevoir')
+    expect(mail.text).toContain('Ouvrez ce lien :')
+  })
+})
+
+describe('feedbackNotificationMail', () => {
+  const make = (over: Partial<Parameters<typeof feedbackNotificationMail>[0]> = {}) =>
+    feedbackNotificationMail({
+      baseUrl,
+      rating: 4,
+      comment: 'Très <i>bien</i>',
+      lang: 'es',
+      source: 'email',
+      createdAt: new Date('2026-12-02T08:30:00Z'),
+      authorName: 'Camille Martin',
+      authorEmail: 'camille@example.org',
+      ...over,
+    })
+
+  it('objet « Nouvel avis Pengou : 4/5 »', () => {
+    expect(make().subject).toBe('Nouvel avis Pengou : 4/5')
+  })
+
+  it('corps : note, commentaire échappé, langue, origine, date, nom et adresse', () => {
+    const mail = make()
+    expect(mail.html).not.toContain('<i>bien</i>')
+    expect(mail.html).toContain('Très &lt;i&gt;bien&lt;/i&gt;')
+    expect(mail.text).toContain('Très <i>bien</i>')
+    for (const s of [mail.text, mail.html]) {
+      expect(s).toContain('4/5')
+      expect(s).toContain('e-mail du lendemain')
+      expect(s).toContain('2 décembre 2026')
+      expect(s).toContain('Camille Martin')
+      expect(s).toContain('camille@example.org')
+    }
+    expect(mail.text).toContain('Langue : es')
+    expect(mail.html).not.toContain('Le bouton ne fonctionne pas')
+    expect(mail.html).not.toContain('Ouvrez ce lien')
+    expect(mail.text).not.toContain('Ouvrez ce lien')
+    expect(mail.html).toContain('<html lang="fr">')
+  })
+
+  it("libellés d'origine", () => {
+    expect(make({ source: 'prompt' }).text).toContain("encart de l'accueil")
+    expect(make({ source: 'link' }).text).toContain('lien permanent')
+  })
+
+  it('commentaire absent : mention « Aucun commentaire »', () => {
+    const mail = make({ comment: null })
+    expect(mail.text).toContain('Aucun commentaire')
+    expect(mail.html).toContain('Aucun commentaire')
+  })
+
+  it('évite les caractères typographiques proscrits', () => {
+    const mail = make()
+    for (const s of [mail.text, mail.html, mail.subject]) expect(s).not.toMatch(/[·—–]/)
   })
 })

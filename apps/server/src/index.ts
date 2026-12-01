@@ -20,6 +20,7 @@ import { buildServer } from './app.js'
 import { applyAppRolePassword } from './app-role.js'
 import { registerAuth } from './auth-plugin.js'
 import { registerEditor } from './editor.js'
+import { runMorningFeedback } from './feedback-morning.js'
 import { registerLegal } from './legal.js'
 import { mcpResourceUrl } from './oauth-discovery.js'
 import { attachRealtime } from './realtime.js'
@@ -169,9 +170,33 @@ const purgeOAuthClients = (): Promise<void> =>
     },
     (err) => app.log.error(err, 'purge des clients OAuth inutilisés échouée'),
   )
+// E-mail de demande d'avis du lendemain matin (9 h à midi, heure de l'hôte) : la fenêtre de trois
+// heures absorbe un redémarrage ou un tick manqué. Ne lève jamais ; journal sans donnée personnelle.
+const morningFeedback = (): Promise<void> =>
+  runMorningFeedback(
+    {
+      systemDb,
+      mailer,
+      mailLogger: app.log,
+      transport: config.mail.transport,
+      baseUrl: config.authUrl,
+      secret: config.authSecret ?? config.sessionSecret,
+    },
+    new Date(),
+  ).then(
+    (sent) => {
+      if (sent > 0) app.log.info({ sent }, "e-mails de demande d'avis envoyés")
+    },
+    (err: unknown) =>
+      app.log.error(
+        { err: err instanceof Error ? err.name : typeof err },
+        "envoi des e-mails de demande d'avis échoué",
+      ),
+  )
 const hourlyPurge = (): void => {
   void purgeGuests()
   if (oauthLoaded) void purgeOAuthClients()
+  void morningFeedback()
 }
 hourlyPurge()
 const guestPurgeTimer = setInterval(hourlyPurge, 3_600_000)

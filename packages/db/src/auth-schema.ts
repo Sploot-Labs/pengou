@@ -17,6 +17,11 @@ export const user = pgTable('user', {
   // Hôte invité de la démonstration (plugin `anonymous` de Better Auth) : compte sans adresse réelle,
   // restreint côté serveur et supprimé au bout de 24 heures.
   isAnonymous: boolean('is_anonymous').default(false).notNull(),
+  // Préférences pour l'e-mail d'avis du matin : langue de l'interface et fuseau IANA, relevés côté
+  // client. Null : repli sur `fr` et `Europe/Paris`. `emailsOptOutAt` : date de l'opposition.
+  lang: text('lang'),
+  timeZone: text('time_zone'),
+  emailsOptOutAt: timestamp('emails_opt_out_at', { withTimezone: true }),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at')
     .defaultNow()

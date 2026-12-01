@@ -171,6 +171,16 @@ describe('messagerie', () => {
     expect(() => loadConfig({ ...base, SMTP_USER: 'u' })).toThrow(/SMTP_PASSWORD/)
     expect(() => loadConfig({ ...base, SMTP_PASSWORD: 'p' })).toThrow(/SMTP_USER/)
   })
+  it('FEEDBACK_EMAIL : absente ou vide donne null', () => {
+    const base = {}
+    expect(loadConfig(base).feedbackEmail).toBeNull()
+    expect(loadConfig({ ...base, FEEDBACK_EMAIL: '' }).feedbackEmail).toBeNull()
+  })
+  it('FEEDBACK_EMAIL : adresse valide conservée, invalide refusée au démarrage en nommant la variable', () => {
+    const base = {}
+    expect(loadConfig({ ...base, FEEDBACK_EMAIL: 'avis@pengou.fr' }).feedbackEmail).toBe('avis@pengou.fr')
+    expect(() => loadConfig({ ...base, FEEDBACK_EMAIL: 'pas-une-adresse' })).toThrow(/FEEDBACK_EMAIL/)
+  })
   it('EMAIL_DOMAIN_CHECK : auto suit le transport, false et true forcent', () => {
     const brevo = { MAIL_TRANSPORT: 'brevo', BREVO_API_KEY: 'k', MAIL_FROM: 'a@b.fr' }
     expect(loadConfig({ ...brevo }).emailDomainCheck).toBe(true)
