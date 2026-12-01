@@ -83,6 +83,9 @@ const PUBLIC_ROUTES = new Set([
   'GET /api/legal',
   'GET /api/invitations/:token',
   'POST /api/demo',
+  'GET /api/feedback/email/:token',
+  'POST /api/feedback/email/:token',
+  'POST /api/emails/unsubscribe',
 ])
 const SESSION_ROUTES = new Set(['GET /api/me', 'POST /api/legal/accept'])
 

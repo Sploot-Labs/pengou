@@ -5,6 +5,9 @@ import type { AppConfig } from '@splootlabs/shared'
 import type { Mailer } from '@splootlabs/mail'
 import { registerRequireUser } from './require-user.js'
 import { registerWhoamiRoute } from './routes/whoami.js'
+import { registerPreferencesRoutes } from './routes/preferences.js'
+import { registerFeedbackRoutes } from './routes/feedback.js'
+import { registerFeedbackEmailRoutes } from './routes/feedback-email.js'
 import { registerOpenApiRoute } from './routes/openapi.js'
 import { registerQuizRoutes } from './routes/quizzes.js'
 import { registerQuestionRoutes } from './routes/questions.js' // Task 5
@@ -48,6 +51,23 @@ export function registerEditor(
     rateLimitPerMinute: deps.config.access.rateLimitPerMinute,
   })
   registerWhoamiRoute(app)
+  registerPreferencesRoutes(app, { systemDb: deps.systemDb })
+  // Avis des utilisateurs : encart de l'accueil, refus et envoi (session seule).
+  registerFeedbackRoutes(app, {
+    systemDb: deps.systemDb,
+    config: deps.config,
+    mailer: deps.mailer,
+    mailLogger: deps.mailLogger ?? app.log,
+    now: deps.now,
+  })
+  // Avis depuis l'e-mail et désinscription en un clic : routes publiques portées par un jeton.
+  registerFeedbackEmailRoutes(app, {
+    systemDb: deps.systemDb,
+    config: deps.config,
+    mailer: deps.mailer,
+    mailLogger: deps.mailLogger ?? app.log,
+    now: deps.now,
+  })
   // Description OpenAPI de l'API ouverte aux clés : publique, absente (404) quand les clés sont désactivées.
   if (deps.config.access.apiKeys) registerOpenApiRoute(app, deps.config)
   const routeDeps = { systemDb: deps.systemDb, appDb: deps.appDb, config: deps.config }

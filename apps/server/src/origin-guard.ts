@@ -39,6 +39,15 @@ export function isOriginAllowed(origin: string | undefined, allowed: string[], h
 const METHODES_MUTANTES = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
 /**
+ * Désinscription en un clic (RFC 8058) : la messagerie du destinataire envoie le POST depuis ses
+ * propres serveurs ou depuis son interface web, donc sans `Origin` ou avec une origine étrangère.
+ * Exemptée de la garde : la capacité est portée par le jeton signé de la query string, la route
+ * n'utilise aucun cookie et l'opération est idempotente (une seule date d'opposition, jamais
+ * effacée). Seul ce chemin exact est exempté, query string exclue de la comparaison.
+ */
+export const UNSUBSCRIBE_PATH = '/api/emails/unsubscribe'
+
+/**
  * Garde d'origine des requêtes mutantes de l'API (`/api/*` hors `/api/auth/*`, dont Better Auth
  * contrôle déjà l'origine). Sans elle, une requête sans corps (ex. accepter une invitation)
  * envoyée depuis un sous-domaine frère passe le cookie de session (SameSite compte le site, pas
@@ -51,6 +60,7 @@ export function registerOriginGuard(app: FastifyInstance, config: Pick<AppConfig
     if (!METHODES_MUTANTES.has(request.method)) return
     const chemin = request.url.split('?')[0] ?? ''
     if (!chemin.startsWith('/api/') || chemin.startsWith('/api/auth/')) return
+    if (chemin === UNSUBSCRIBE_PATH) return
 
     const origin = request.headers.origin
     const refuse = origin

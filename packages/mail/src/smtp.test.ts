@@ -1,5 +1,5 @@
 import nodemailer from 'nodemailer'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { SmtpMailer, smtpTransportOptions } from './smtp.js'
 
 const base = { transport: 'smtp' as const, from: 'Pengou <contact@pengou.fr>', replyTo: 'support@pengou.fr' }
@@ -49,5 +49,29 @@ describe('SmtpMailer', () => {
     expect(message.to).toMatchObject([{ address: 'a@example.org' }])
     expect(message.text).toBe('T')
     expect(message.html).toBe('<p>H</p>')
+  })
+
+  it('transmet les en-têtes', async () => {
+    const transport = nodemailer.createTransport({ jsonTransport: true })
+    const mailer = new SmtpMailer({ ...base, smtp: { host: 'h', port: 587, requireTls: true } }, transport)
+    const sendMail = vi.spyOn(transport, 'sendMail')
+    const headers = { 'List-Unsubscribe': '<https://app.pengou.fr/desinscription/abc>' }
+    await mailer.send({
+      to: 'a@example.org',
+      subject: 'S',
+      text: 'T',
+      html: '<p>H</p>',
+      kind: 'feedback-request',
+      headers,
+    })
+    expect(sendMail.mock.calls[0]?.[0]).toMatchObject({ headers })
+  })
+
+  it("n'ajoute pas de clé headers sans en-têtes", async () => {
+    const transport = nodemailer.createTransport({ jsonTransport: true })
+    const mailer = new SmtpMailer({ ...base, smtp: { host: 'h', port: 587, requireTls: true } }, transport)
+    const sendMail = vi.spyOn(transport, 'sendMail')
+    await mailer.send({ to: 'a@example.org', subject: 'S', text: 'T', html: '<p>H</p>', kind: 'reset-password' })
+    expect(sendMail.mock.calls[0]?.[0]).not.toHaveProperty('headers')
   })
 })

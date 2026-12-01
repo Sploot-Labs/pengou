@@ -191,6 +191,9 @@ export const gameSession = pgTable(
       .on(t.pin)
       .where(sql`${t.status} in ('lobby', 'active')`),
     tenantIdx: index('game_session_tenant_idx').on(t.tenantId),
+    // Parties d'un hôte, tous espaces confondus : éligibilité de l'encart d'avis (à chaque accueil) et
+    // candidats de l'e-mail du lendemain (chaque heure), voir repos/feedback.ts.
+    hostStatusEndedIdx: index('game_session_host_status_ended_idx').on(t.hostId, t.status, t.endedAt),
     // Cible référençable par la FK composite de session_player et answer_record.
     idTenantUq: uniqueIndex('game_session_id_tenant_uidx').on(t.id, t.tenantId),
   }),
@@ -384,6 +387,56 @@ export const demoDaily = pgTable(
   },
   (t) => ({
     pk: primaryKey({ columns: [t.day, t.source] }),
+  }),
+)
+
+// Avis des utilisateurs : note de 1 à 5 et commentaire facultatif (2 000 caractères au plus, compté
+// en points de code comme `char_length`). Supprimés avec le compte.
+// Hors RLS et sans droit pour app_role : lu et écrit par la connexion privilégiée seulement.
+export const feedback = pgTable(
+  'feedback',
+  {
+    id: uuid('id').primaryKey().default(sql`gen_random_uuid()`),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    rating: integer('rating').notNull(),
+    comment: text('comment'),
+    lang: text('lang').notNull(),
+    source: text('source').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    userCreatedIdx: index('feedback_user_created_idx').on(t.userId, t.createdAt),
+  }),
+)
+
+// État de l'encart d'avis de l'accueil et de l'e-mail du lendemain, par utilisateur.
+// Hors RLS et sans droit pour app_role : lu et écrit par la connexion privilégiée seulement.
+export const feedbackPrompt = pgTable('feedback_prompt', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  dismissCount: integer('dismiss_count').notNull().default(0),
+  hiddenUntil: timestamp('hidden_until', { withTimezone: true }),
+  lastDismissedAt: timestamp('last_dismissed_at', { withTimezone: true }),
+  emailSentAt: timestamp('email_sent_at', { withTimezone: true }),
+})
+
+// Jetons à usage unique des liens de l'e-mail d'avis : seul le hachage SHA-256 est conservé.
+// Hors RLS et sans droit pour app_role : lu et écrit par la connexion privilégiée seulement.
+export const feedbackEmailToken = pgTable(
+  'feedback_email_token',
+  {
+    tokenHash: text('token_hash').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+  },
+  (t) => ({
+    userIdx: index('feedback_email_token_user_idx').on(t.userId),
   }),
 )
 

@@ -279,6 +279,16 @@ const en = {
 
   // Invitations créées par l'API ou par un assistant
   'Rôle invalide (admin ou member attendu).': 'Invalid role (admin or member expected).',
+
+  // Avis des utilisateurs
+  'Choisissez une note de 1 à 5.': 'Choose a rating from 1 to 5.',
+  'Le commentaire dépasse 2 000 caractères.': 'The comment is longer than 2,000 characters.',
+  "Vous avez déjà envoyé plusieurs avis aujourd'hui. Réessayez demain.":
+    'You have already sent feedback several times today. Try again tomorrow.',
+  'Ce lien est introuvable.': 'This link could not be found.',
+  'Votre avis a déjà été enregistré avec ce lien.': 'Your feedback has already been recorded with this link.',
+  'Ce lien a expiré.': 'This link has expired.',
+  'Lien de désinscription invalide.': 'Invalid unsubscribe link.',
 } as const satisfies Record<string, string>
 
 export type ServerKey = keyof typeof en
@@ -558,6 +568,16 @@ const es: Record<ServerKey, string> = {
 
   // Invitations créées par l'API ou par un assistant
   'Rôle invalide (admin ou member attendu).': 'Rol no válido (se espera admin o member).',
+
+  // Avis des utilisateurs
+  'Choisissez une note de 1 à 5.': 'Elige una puntuación de 1 a 5.',
+  'Le commentaire dépasse 2 000 caractères.': 'El comentario supera los 2000 caracteres.',
+  "Vous avez déjà envoyé plusieurs avis aujourd'hui. Réessayez demain.":
+    'Ya has dado tu opinión varias veces hoy. Vuelve a intentarlo mañana.',
+  'Ce lien est introuvable.': 'No se encuentra este enlace.',
+  'Votre avis a déjà été enregistré avec ce lien.': 'Tu opinión ya se ha registrado con este enlace.',
+  'Ce lien a expiré.': 'Este enlace ha caducado.',
+  'Lien de désinscription invalide.': 'Enlace de baja no válido.',
 }
 
 export const serverCatalog: { en: Record<ServerKey, string>; es: Record<ServerKey, string> } = { en, es }

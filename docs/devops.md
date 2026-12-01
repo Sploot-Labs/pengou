@@ -156,6 +156,14 @@ FROM demo_daily
 ORDER BY day DESC, source;
 ```
 
+Les avis des utilisateurs (note, commentaire, langue, origine, nom et e-mail de l'auteur) s'extraient de la même façon, en lecture seule :
+
+```sh
+docker compose exec app node apps/server/dist/feedback-report.js > avis.csv
+```
+
+En développement, après `pnpm build` : `pnpm -s --filter @splootlabs/server avis:rapport > avis.csv` (`-s` empêche pnpm d'écrire son bandeau en tête du CSV). Le fichier contient des données personnelles : ne le conservez pas plus que nécessaire.
+
 Sur le site, le bouton « Essayer sans compte » pointe vers `/demo?from=<slug-de-page>`. La provenance d'un visiteur arrivé sans ce paramètre est comptée `direct`. Une inscription faite après une démonstration arrive avec la provenance `demo` et sort dans l'export des inscriptions.
 
 Avant d'activer la fonction, jouez le scénario de charge `demo` (vingt parties de 30 joueurs, voir `docs/charge/README.md`).
@@ -180,7 +188,7 @@ OAuth et MCP exigent HTTPS, sauf sur une adresse de bouclage. Quand `BETTER_AUTH
 
 ### Envoi d'e-mails
 
-Pengou envoie des e-mails transactionnels : réinitialisation du mot de passe et avis de modification une fois celle-ci faite, confirmation d'adresse à l'inscription et invitations à un espace de travail. Tout est optionnel. Sans transport configuré, l'application reste complète, simplement sans envoi.
+Pengou envoie des e-mails transactionnels : réinitialisation du mot de passe et avis de modification une fois celle-ci faite, confirmation d'adresse à l'inscription et invitations à un espace de travail. Il envoie aussi, de sa propre initiative, une demande d'avis le lendemain de la deuxième partie d'un hôte, et prévient l'exploitant de chaque avis reçu (voir « Avis des utilisateurs » ci-dessous). Tout est optionnel. Sans transport configuré, l'application reste complète, simplement sans envoi.
 
 Les variables, lues par `packages/shared/src/config.ts`, sont les suivantes. Une valeur vide compte comme une valeur absente.
 
@@ -233,6 +241,14 @@ Accepter une invitation par le lien reçu dans l'e-mail confirme l'adresse du co
 Les limites de débit sont de 3 requêtes par 10 minutes et par IP sur `/api/auth/request-password-reset` et `/api/auth/send-verification-email`, et de 20 créations ou renvois d'invitation par heure et par utilisateur. Elles dépendent de `TRUSTED_PROXIES` pour retrouver l'IP réelle des clients.
 
 Les liens des e-mails sont bâtis sur `BETTER_AUTH_URL`, jamais sur l'en-tête `Host`. Le logo des e-mails est servi par l'application à `/email/logo.png`. Les journaux contiennent le type de message, le transport, le domaine du destinataire et le résultat, jamais un token, un lien d'action, une clé ou un mot de passe.
+
+#### Avis des utilisateurs
+
+`FEEDBACK_EMAIL`, facultative, est l'adresse de l'exploitant qui reçoit une notification en français à chaque avis enregistré : note, commentaire, langue, origine, date, nom et adresse du compte pour pouvoir recontacter l'auteur. Une adresse invalide fait échouer le démarrage. Vide ou absente, ou sans `MAIL_TRANSPORT`, les avis sont seulement enregistrés en base et s'extraient avec `avis:rapport` (voir plus haut).
+
+Le lendemain matin de sa deuxième partie qui compte (partie terminée, animée par le compte, avec au moins un joueur), l'hôte reçoit un e-mail qui lui propose de noter Pengou d'un clic sur l'une de cinq étoiles, dans la langue enregistrée de son compte (français à défaut). La tâche horaire du serveur l'envoie entre 9 h et midi à l'heure de l'hôte, quand la deuxième partie s'est terminée la veille dans son fuseau. Sans fuseau enregistré, ou avec un fuseau devenu invalide, c'est l'heure de Paris qui compte. L'e-mail part une seule fois par compte, et seulement si l'adresse est vérifiée, si le compte n'est pas anonyme, si l'hôte n'a ni donné d'avis ni refusé l'encart de l'accueil, s'il ne s'est pas désinscrit et si `MAIL_TRANSPORT` est configuré. Passé midi, l'occasion est perdue : il n'y a aucun rattrapage, ni après un serveur arrêté toute la matinée, ni pour les comptes qui avaient déjà leurs deux parties avant la mise en production. Un envoi en échec n'est pas retenté, un e-mail manqué valant mieux qu'un doublon, et deux passages simultanés de la tâche n'envoient jamais deux fois. Les étoiles portent un jeton à usage unique valable 30 jours, et la page qu'elles ouvrent demande de valider la note : un robot d'analyse de liens n'enregistre aucun avis.
+
+La désinscription se fait en un clic. Le pied de l'e-mail mène à la page `/desinscription/…`, et le message porte les en-têtes `List-Unsubscribe` et `List-Unsubscribe-Post` (RFC 8058) : les messageries qui proposent leur propre bouton de désinscription appellent `POST /api/emails/unsubscribe`, seule route dispensée de la vérification d'origine. La désinscription couvre les messages que Pengou envoie de sa propre initiative, pas les e-mails transactionnels (mot de passe, confirmation d'adresse, invitations). Son lien n'expire pas. Il est signé avec `BETTER_AUTH_SECRET` (à défaut `SESSION_SECRET`) : changer ce secret invalide les liens déjà envoyés. Les journaux de la tâche donnent le type `feedback-request`, le transport et le domaine du destinataire, jamais l'adresse, le nom ni le jeton.
 
 #### Mailpit en développement
 

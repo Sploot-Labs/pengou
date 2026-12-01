@@ -23,6 +23,7 @@ export class BrevoMailer implements Mailer {
       subject: mail.subject,
       htmlContent: mail.html,
       textContent: mail.text,
+      ...(mail.headers ? { headers: mail.headers } : {}),
     }
     let response: Response
     try {

@@ -37,6 +37,26 @@ describe('BrevoMailer', () => {
     })
   })
 
+  it('transmet les en-têtes dans le corps', async () => {
+    const fetch = vi.fn(async () => new Response('{"messageId":"x"}', { status: 201 }))
+    const mailer = createMailer(config, log(), { fetch: asFetch(fetch) })
+    const headers = {
+      'List-Unsubscribe': '<https://app.pengou.fr/desinscription/abc>',
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    }
+    await mailer.send({ ...mail, kind: 'feedback-request', headers })
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect(JSON.parse(init.body as string).headers).toEqual(headers)
+  })
+
+  it("sans en-têtes, le corps n'a pas de clé headers", async () => {
+    const fetch = vi.fn(async () => new Response('{"messageId":"x"}', { status: 201 }))
+    const mailer = createMailer(config, log(), { fetch: asFetch(fetch) })
+    await mailer.send(mail)
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect(JSON.parse(init.body as string)).not.toHaveProperty('headers')
+  })
+
   it('transforme une réponse 401 en MailError sans la clé', async () => {
     const fetch = vi.fn(async () => new Response('{"code":"unauthorized","message":"Key not found"}', { status: 401 }))
     const mailer = createMailer(config, log(), { fetch: asFetch(fetch) })

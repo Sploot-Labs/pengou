@@ -5252,3 +5252,142 @@ p.source-credit {
   color: var(--ink-strong);
   font-size: var(--fs-display);
 }
+
+/* ====================================================================== */
+/* Avis des utilisateurs : étoiles, formulaire, encart de l'accueil       */
+/* ====================================================================== */
+
+.star-rating {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.star-rating__legend {
+  display: block;
+  padding: 0;
+  margin-bottom: var(--space-1);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--ink-dim);
+}
+
+.star-rating__stars {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.star-rating__star {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* Cible tactile de 44 px au moins. */
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--ink-dim);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+
+.star-rating__star--on {
+  color: var(--brand);
+}
+
+/* Le bouton radio natif reste dans l'arbre d'accessibilité mais ne se voit pas ; le focus se lit sur l'étoile. */
+.star-rating__input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.star-rating__star:has(.star-rating__input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.feedback-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.feedback-form__actions {
+  display: flex;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.feedback-thanks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.feedback-thanks__title {
+  font-weight: 700;
+  color: var(--ink-strong);
+}
+
+.feedback-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.feedback-prompt__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.feedback-prompt__intro {
+  color: var(--ink-dim);
+}
+
+.home-feedback-link {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-6);
+}
+
+/* Apparition de l'encart : la hauteur passe de 0 à sa taille, la liste glisse sans saut. Sans
+   animation sous prefers-reduced-motion : l'état final (1fr) est l'état par défaut. */
+.feedback-slot {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.feedback-slot__inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+@keyframes feedback-slot-open {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+  to {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .feedback-slot {
+    animation: feedback-slot-open var(--dur-base) var(--ease-out) both;
+  }
+}

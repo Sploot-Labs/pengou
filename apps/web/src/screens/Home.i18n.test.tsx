@@ -17,6 +17,11 @@ vi.mock('../api/quizzes', () => ({
   archiveQuiz: vi.fn(),
   restoreQuiz: vi.fn(),
 }))
+vi.mock('../api/feedback', () => ({
+  fetchFeedbackStatus: vi.fn(() => Promise.resolve({ prompt: false })),
+  dismissFeedbackPrompt: vi.fn(),
+  sendFeedback: vi.fn(),
+}))
 vi.mock('../api/sessions', () => ({
   listSessions: vi.fn(() =>
     Promise.resolve([

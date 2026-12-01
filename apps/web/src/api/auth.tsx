@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { getLang } from '../i18n/lang'
 import { t } from '../i18n/t'
 import { apiGet, apiPost, ApiError, onTermsAcceptanceRequired } from './client'
+import { browserTimeZone, usePreferencesSync } from './preferences'
 
 /**
  * Auth layer — plain fetch against the documented Better Auth REST routes
@@ -27,6 +29,10 @@ export interface User {
   emailVerified: boolean
   /** Hôte invité de la partie de démonstration : compte sans adresse, limité à l'écran hôte. */
   isAnonymous?: boolean | null
+  /** Langue d'interface enregistrée côté serveur (`fr`, `en` ou `es`), `null` si jamais transmise. */
+  lang?: string | null
+  /** Fuseau IANA enregistré côté serveur. */
+  timeZone?: string | null
   [key: string]: unknown
 }
 
@@ -64,6 +70,9 @@ export async function signUp(input: SignUpInput): Promise<User> {
   // `callbackURL` : après clic sur le lien de confirmation, Better Auth ramène ici (et connecte).
   const response = await apiPost<AuthEmailResponse>('/api/auth/sign-up/email', {
     ...input,
+    // Noms distincts de `lang` et `timeZone`, que Better Auth refuserait dans le corps.
+    interfaceLang: getLang(),
+    browserTimeZone: browserTimeZone() ?? undefined,
     callbackURL: VERIFIED_CALLBACK_URL,
   })
   return response.user
@@ -188,6 +197,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // Version des CGU montée pendant la navigation : une route protégée répond 403, l'écran de
   // revalidation prend le relais sans attendre une nouvelle sonde.
   useEffect(() => onTermsAcceptanceRequired(() => setTermsAcceptanceRequired(true)), [])
+
+  usePreferencesSync(user, termsAcceptanceRequired)
 
   const value: UseSessionResult = { user, loading, error, refresh, termsAcceptanceRequired }
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>

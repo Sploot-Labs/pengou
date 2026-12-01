@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getLang } from '../i18n/lang'
 import { sendVerificationEmail, signUp } from './auth'
+import { browserTimeZone } from './preferences'
 
 const fetchMock = vi.fn()
 
@@ -19,6 +21,15 @@ describe('auth e-mail', () => {
     await signUp({ email: 'a@b.fr', password: 'motdepasse', name: 'A' })
     expect(fetchMock.mock.calls[0][0]).toBe('/api/auth/sign-up/email')
     expect(lastBody()).toMatchObject({ email: 'a@b.fr', callbackURL: '/?email-verifie=1' })
+  })
+
+  it('signUp envoie interfaceLang = getLang() et browserTimeZone', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ user: { id: 'u' } }), { status: 200 }))
+    await signUp({ email: 'a@b.fr', password: 'motdepasse', name: 'A' })
+    expect(lastBody().interfaceLang).toBe(getLang())
+    expect(lastBody().browserTimeZone).toBe(browserTimeZone())
+    expect(lastBody()).not.toHaveProperty('lang')
+    expect(lastBody()).not.toHaveProperty('timeZone')
   })
 
   it("sendVerificationEmail poste l'adresse et le callbackURL", async () => {
