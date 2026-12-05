@@ -1,9 +1,9 @@
 /**
  * Catalogue de sons « banquise ». Les cues (registry.ts) référencent une CLÉ,
- * jamais une recette directement. Les sons sont synthétisés en Web Audio (voir
- * `synth.ts`, qui fournit une recette par clé de ce catalogue) : rien à
- * héberger, pas de fichier mp3. Ce fichier ne garde que les métadonnées
- * (libellé lisible, boucle ou non) partagées par le moteur et la page de démo.
+ * jamais une recette directement. Chaque clé a une recette synthétisée en Web
+ * Audio (`synth.ts`) ; certaines sont jouées depuis un fichier enregistré
+ * (`samples.ts`), la synthèse servant alors de repli. Ce fichier ne garde que
+ * les métadonnées (libellé lisible, boucle ou non) partagées par le moteur.
  */
 export const sounds = {
   lobby: { label: 'Ambiance lobby', loop: true },

@@ -13,10 +13,16 @@ Aucun écran à toucher.
 
 ## Sons
 
-- Synthétisés en Web Audio à la volée (aucun fichier mp3) : une recette par clé
-  dans `sound/synth.ts`, catalogue des clés + libellés dans `sound/sounds.ts`.
+- Catalogue des clés + libellés dans `sound/sounds.ts`. Chaque clé a une recette
+  synthétisée en Web Audio dans `sound/synth.ts`.
+- Certaines clés sont jouées depuis un fichier enregistré, déclaré dans
+  `sound/samples.ts` (fichier MP3 dans `sound/samples/`, provenance et licence
+  dans `sound/samples/SOURCES.md`). Leur recette synthétisée sert alors de repli
+  si le fichier ne se charge pas.
 - Ajouter un son = ajouter une clé au catalogue et sa recette dans `synth.ts`,
-  puis le référencer depuis `registry.ts`.
+  puis le référencer depuis `registry.ts`. Pour le jouer depuis un fichier,
+  ajouter aussi le fichier et son entrée dans `samples.ts` (licence CC0 de
+  préférence, le dépôt étant public, et une ligne dans `SOURCES.md`).
 - One-shots via `sound.play(clé)` (le moteur de cues) ; boucles (ambiance
   lobby) via `sound.loop(clé)` / `sound.stop(clé)` directement dans l'écran.
 

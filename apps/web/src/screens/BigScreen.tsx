@@ -435,6 +435,9 @@ function BigScreenInner() {
   // no-op tant que le son n'est pas déverrouillé (voir l'effet de geste
   // ci-dessous) ou si l'opérateur a coupé le son.
   const phaseRef = useRef(phase)
+  // Le fichier de l'ambiance est téléchargé dès l'ouverture, avant le geste qui déverrouille le
+  // son : elle part alors dès le premier clic au lieu d'attendre son téléchargement.
+  useEffect(() => sound.preload('lobby'), [sound])
   useEffect(() => {
     phaseRef.current = phase
     if (phase === 'lobby') sound.loop('lobby')
