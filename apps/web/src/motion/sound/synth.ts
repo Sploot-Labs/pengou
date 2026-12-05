@@ -1,8 +1,8 @@
 /**
  * Synthèse Web Audio « banquise » : chaque son est généré à la volée
- * (oscillateurs + enveloppes + filtres), aucun fichier mp3 à héberger. Marche
- * hors ligne, zéro question de licence, et toute la palette (clochettes de
- * glace, souffle de vent, plouf feutré, fanfare manchot) se règle ICI.
+ * (oscillateurs + enveloppes + filtres). Une clé déclarée dans `samples.ts` est
+ * jouée depuis son fichier enregistré ; sa recette ici ne sert plus que de repli
+ * si le fichier ne se charge pas. Les autres sons se règlent ICI.
  * Confiné à motion/ comme le reste de la Web Audio (voir architecture.test.ts).
  *
  * Une recette reçoit le contexte audio et un nœud de destination (le master
