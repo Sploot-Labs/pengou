@@ -19,10 +19,10 @@
   "dependencies": {
     "@fastify/helmet": "^13",
     "@fastify/multipart": "^10",
-    "@fastify/proxy-addr": "^5.1.3",
+    "@fastify/proxy-addr": "^6.0.0",
     "@fastify/rate-limit": "^11",
     "@fastify/static": "^11.0.0",
-    "@modelcontextprotocol/server": "^2.4.0",
+    "@modelcontextprotocol/server": "^2.5.0",
     "@socket.io/redis-adapter": "^8",
     "@splootlabs/auth": "workspace:*",
     "@splootlabs/db": "workspace:*",
@@ -31,7 +31,7 @@
     "@splootlabs/mail": "workspace:*",
     "@splootlabs/quiz": "workspace:*",
     "@splootlabs/shared": "workspace:*",
-    "better-auth": "1.7.29",
+    "better-auth": "1.7.30",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",
     "ioredis": "^6",
@@ -41,7 +41,7 @@
     "zod": "^4.2.0"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "^2.4.0",
+    "@modelcontextprotocol/client": "^2.5.0",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "socket.io-client": "^4.8.4",

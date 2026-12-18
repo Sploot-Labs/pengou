@@ -10,12 +10,12 @@
     "typecheck": "tsc --noEmit -p tsconfig.json --customConditions development"
   },
   "dependencies": {
-    "@fontsource-variable/nunito-sans": "5.3.0",
-    "@fontsource/dm-mono": "5.3.0",
-    "@fontsource/fredoka": "5.3.0",
+    "@fontsource-variable/nunito-sans": "5.3.1",
+    "@fontsource/dm-mono": "5.3.1",
+    "@fontsource/fredoka": "5.3.1",
     "@splootlabs/quiz": "workspace:*",
     "@splootlabs/shared": "workspace:*",
-    "framer-motion": "^14.14.0",
+    "framer-motion": "^15.0.2",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
@@ -30,6 +30,6 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "jsdom": "^31.0.1",
-    "vite": "^8.4.1"
+    "vite": "^8.4.2"
   }
 }
