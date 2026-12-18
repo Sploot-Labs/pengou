@@ -4,12 +4,7 @@ import { maskTokens, recipientDomain } from './mask.js'
 import { SmtpMailer } from './smtp.js'
 
 export type MailKind =
-  | 'invitation'
-  | 'reset-password'
-  | 'password-changed'
-  | 'verify-email'
-  | 'feedback-request'
-  | 'feedback'
+  'invitation' | 'reset-password' | 'password-changed' | 'verify-email' | 'feedback-request' | 'feedback'
 
 export type OutgoingMail = {
   to: string

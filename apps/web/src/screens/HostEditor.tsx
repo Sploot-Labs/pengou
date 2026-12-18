@@ -134,13 +134,7 @@ export interface QnaQuestion extends QuestionBase {
   voteTimeLimit: number
 }
 export type Question =
-  | McqQuestion
-  | TrueFalseQuestion
-  | TextQuestion
-  | SliderQuestion
-  | WordcloudQuestion
-  | PollQuestion
-  | QnaQuestion
+  McqQuestion | TrueFalseQuestion | TextQuestion | SliderQuestion | WordcloudQuestion | PollQuestion | QnaQuestion
 
 const POLL_MIN_OPTIONS = 2
 const POLL_MAX_OPTIONS = 6

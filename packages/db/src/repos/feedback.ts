@@ -258,8 +258,7 @@ export async function getFeedbackEmailTokenState(
 }
 
 type RedeemResult =
-  | { ok: true; feedback: FeedbackWithAuthor }
-  | { ok: false; reason: 'unknown' | 'used' | 'expired' | 'rate_limited' }
+  { ok: true; feedback: FeedbackWithAuthor } | { ok: false; reason: 'unknown' | 'used' | 'expired' | 'rate_limited' }
 
 /** Annule la transaction du rachat quand la limite quotidienne est atteinte. */
 class DailyLimitReached extends Error {}
