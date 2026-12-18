@@ -71,13 +71,7 @@ export interface PollPayload {
 }
 
 export type QuestionPayload =
-  | McqPayload
-  | TrueFalsePayload
-  | TextPayload
-  | SliderPayload
-  | WordcloudPayload
-  | PollPayload
-  | QnaPayload
+  McqPayload | TrueFalsePayload | TextPayload | SliderPayload | WordcloudPayload | PollPayload | QnaPayload
 
 export interface Question {
   id: string

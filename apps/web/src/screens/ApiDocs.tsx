@@ -31,10 +31,7 @@ import { Button } from '../ui'
 
 /** `missing` : l'instance a répondu 404, ce qui ne dit pas encore pourquoi (voir `ApiDocs`). */
 type State =
-  | { status: 'loading' }
-  | { status: 'ready'; doc: OpenApiDocument }
-  | { status: 'missing' }
-  | { status: 'error' }
+  { status: 'loading' } | { status: 'ready'; doc: OpenApiDocument } | { status: 'missing' } | { status: 'error' }
 
 /** Profondeur maximale d'affichage d'un schéma : au-delà, un schéma qui se contient lui-même bouclerait. */
 const MAX_SCHEMA_DEPTH = 6
