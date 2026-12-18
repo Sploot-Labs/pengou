@@ -11,6 +11,11 @@ WORKDIR /app
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml tsconfig.base.json ./
 COPY packages ./packages
 COPY apps ./apps
+# COPY garde les droits du contexte de build : un clone fait sous umask 077 donne des
+# fichiers en 600 et des dossiers en 700, illisibles par l'utilisateur `node` du stage
+# runtime (issue #62). On les rend lisibles par tous ici, dans le stage build, pour que
+# l'image finale n'en garde pas une couche en double.
+RUN chmod -R a+rX /app
 # Les primitives de marque sont vendorées dans apps/web/src/theme/brand-primitives.css
 # (copie du dépôt Sploot Labs) et importées localement par tokens.brand.css : plus de
 # dossier brand-kit/ à la racine, donc rien de plus à copier ici.
@@ -54,7 +59,7 @@ RUN mkdir -p /app/data/media && chown -R node:node /app/data
 
 # Exécution en non-root : l'image de base `node:24-slim` fournit déjà un utilisateur `node`
 # (uid/gid 1000). Les fichiers copiés depuis le stage `build` appartiennent à root mais restent
-# lisibles/exécutables par `node` (permissions par défaut d'un COPY, sans écriture requise au
+# lisibles/exécutables par `node` (grâce au `chmod -R a+rX` du stage build, sans écriture requise au
 # runtime — aucun fichier n'est modifié après le démarrage). `USER` doit venir APRÈS les étapes
 # `apt-get`/`pnpm install --prod` ci-dessus (qui nécessitent root) et AVANT `CMD`.
 USER node
