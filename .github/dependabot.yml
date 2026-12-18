@@ -10,6 +10,12 @@ updates:
       # l'override pnpm). On les monte à la main en même temps que Node.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
+      # better-auth épingle ces dépendances à une version exacte (better-call ~1.4.5 en pair).
+      # Montées seules, elles dédoublent @better-auth/core dans le lockfile et le typecheck de
+      # packages/auth casse. On les aligne à la main sur le package.json de better-auth.
+      - dependency-name: 'better-call'
+      - dependency-name: '@better-auth/utils'
+      - dependency-name: '@better-fetch/fetch'
     groups:
       minor-and-patch:
         update-types:
