@@ -35,9 +35,9 @@ const CONTEXT_LIMITS = {
 export const contextTools: readonly ToolDef[] = [
   {
     name: 'get_context',
-    title: 'Contexte de travail',
+    title: 'Get workspace context',
     description:
-      'Espace Pengou de cette connexion, votre rôle, les permissions accordées et leur échéance, puis, pour chaque type de question, le schéma JSON du payload et un exemple valide, et les limites de longueur. Appelez cet outil avant de créer des questions.',
+      'Returns the Pengou workspace of this connection, your role, the granted permissions and when they expire, then, for each question type, the JSON schema of its payload and a valid example, plus the length limits. Call this tool before creating questions.',
     scopes: [],
     annotations: { readOnlyHint: true, openWorldHint: false },
     run: async (ctx) => {

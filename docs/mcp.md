@@ -82,7 +82,7 @@ Les limites connues de cette version sont les suivantes.
 - Seuls des outils sont exposés, pas de ressources ni de prompts MCP.
 - Le serveur est sans session : chaque appel est un `POST /mcp` authentifié. `GET` et `DELETE /mcp` répondent 405, il n'y a donc ni flux d'événements ouvert par le serveur ni fermeture de session.
 - Le pilotage d'une partie en direct n'est pas disponible : l'assistant prépare les quiz et lit les rapports, mais ne lance pas de partie.
-- Les titres et les descriptions des outils sont en français, quelle que soit la langue de l'hôte : ils s'adressent à l'assistant, qui répond dans la langue de la conversation. Les messages d'échec, eux, suivent l'en-tête `Accept-Language` quand le client l'envoie (anglais ou espagnol), et le courriel d'une invitation créée par un assistant part dans cette même langue ; à défaut, tout reste en français.
+- Les titres et les descriptions des outils sont en anglais, quelle que soit la langue de l'hôte : ils s'adressent à l'assistant, qui répond dans la langue de la conversation. Les messages d'échec, eux, suivent l'en-tête `Accept-Language` quand le client l'envoie (anglais ou espagnol), et le courriel d'une invitation créée par un assistant part dans cette même langue ; à défaut, ces messages et ce courriel sont en français.
 
 ## Pour l'administrateur de l'instance
 

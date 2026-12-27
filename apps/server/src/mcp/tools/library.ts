@@ -14,11 +14,17 @@ import type { ToolDef } from '../tooling.js'
 // Les critères sont des chaînes libres : les valeurs inconnues reçoivent le message de l'API
 // (« Difficulté inconnue. », « Public inconnu. »), comme sur la route REST.
 
-const theme = z.string().optional().describe('Thème, tel que rendu par get_library_filters (champ themes).')
-const language = z.string().optional().describe('Langue du catalogue, telle que rendue par get_library_filters.')
-const difficulty = z.string().optional().describe('Difficulté : facile, moyen ou difficile.')
-const audience = z.string().optional().describe('Public : enfants, adultes ou tous.')
-const search = z.string().optional().describe('Texte à chercher dans les énoncés.')
+const theme = z.string().optional().describe('Theme, as returned by get_library_filters (themes field).')
+const language = z.string().optional().describe('Catalog language, as returned by get_library_filters.')
+const difficulty = z
+  .string()
+  .optional()
+  .describe('Difficulty, one of these French values: facile (easy), moyen (medium) or difficile (hard).')
+const audience = z
+  .string()
+  .optional()
+  .describe('Audience, one of these French values: enfants (children), adultes (adults) or tous (everyone).')
+const search = z.string().optional().describe('Text to search for in the question prompts.')
 
 type Criteria = { theme?: string; language?: string; difficulty?: string; audience?: string; search?: string }
 
@@ -33,18 +39,18 @@ const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: fals
 export const libraryTools: readonly ToolDef[] = [
   {
     name: 'get_library_filters',
-    title: 'Critères de la bibliothèque',
+    title: 'Get library filters',
     description:
-      'Rend les critères acceptés par les outils de la bibliothèque de questions : themes, languages, difficulties et audiences. Appelez-le avant de filtrer.',
+      'Returns the filter values accepted by the question library tools: themes, languages, difficulties and audiences. Call it before filtering.',
     scopes: ['library:read'],
     annotations: READ,
     run: (ctx) => libraryMeta(ctx.deps),
   },
   {
     name: 'list_library_quizzes',
-    title: 'Lister les quiz de la bibliothèque',
+    title: 'List library quizzes',
     description:
-      'Liste les quiz tout prêts de la bibliothèque, éventuellement filtrés par thème, langue, difficulté ou public. Rend { quizzes }.',
+      'Lists the ready-made quizzes of the library, optionally filtered by theme, language, difficulty or audience. Returns { quizzes }.',
     scopes: ['library:read'],
     input: z.object({ theme, language, difficulty, audience }),
     annotations: READ,
@@ -55,21 +61,21 @@ export const libraryTools: readonly ToolDef[] = [
   },
   {
     name: 'get_library_quiz',
-    title: 'Lire un quiz de la bibliothèque',
+    title: 'Get a library quiz',
     description:
-      "Rend { quiz, questions } : un quiz de la bibliothèque et ses questions dans l'ordre, réponses comprises. Répond « Quiz introuvable dans la bibliothèque. » si l'identifiant est inconnu.",
+      'Returns { quiz, questions }: a library quiz and its questions in order, answers included. Fails with a not-found error if the ID is unknown.',
     scopes: ['library:read'],
     input: z.object({
-      id: z.string().describe('Identifiant du quiz de la bibliothèque (rendu par list_library_quizzes).'),
+      id: z.string().describe('Library quiz ID (returned by list_library_quizzes).'),
     }),
     annotations: READ,
     run: (ctx, input: { id: string }) => getLibraryQuiz(ctx.deps, input.id),
   },
   {
     name: 'search_library_questions',
-    title: 'Chercher des questions de la bibliothèque',
+    title: 'Search library questions',
     description:
-      'Cherche des questions de la bibliothèque par critères et texte, avec pagination (offset, limit ; 100 au plus par page). Rend { items, total }. Les identifiants rendus servent à create_quiz_from_library.',
+      'Searches the library questions by filters and text, with pagination (offset, limit; at most 100 per page). Returns { items, total }. The returned IDs can be passed to create_quiz_from_library.',
     scopes: ['library:read'],
     input: z.object({
       theme,
@@ -77,8 +83,8 @@ export const libraryTools: readonly ToolDef[] = [
       difficulty,
       audience,
       search,
-      offset: z.number().optional().describe('Nombre de résultats à passer (0 par défaut).'),
-      limit: z.number().optional().describe('Taille de la page (50 par défaut, 100 au plus).'),
+      offset: z.number().optional().describe('Number of results to skip (0 by default).'),
+      limit: z.number().optional().describe('Page size (50 by default, at most 100).'),
     }),
     annotations: READ,
     run: (ctx, input: Criteria & { offset?: number; limit?: number }) => {
@@ -88,14 +94,14 @@ export const libraryTools: readonly ToolDef[] = [
   },
   {
     name: 'draw_library_questions',
-    title: 'Tirer des questions au hasard',
+    title: 'Draw random library questions',
     description:
-      "Tire au hasard count questions de la bibliothèque (de 1 à 50), selon des critères facultatifs, en écartant les identifiants de excludeIds (200 au plus). Rend { items }. Lecture seule : rien n'est copié dans votre espace.",
+      'Draws count random questions from the library (1 to 50), with optional filters, leaving out the IDs in excludeIds (at most 200). Returns { items }. Read-only: nothing is copied to your workspace.',
     scopes: ['library:read'],
     input: z.object({
       filters: z.object({ theme, language, difficulty, audience, search }).optional(),
-      count: z.number().describe('Nombre de questions à tirer, entier de 1 à 50.'),
-      excludeIds: z.array(z.string()).optional().describe('Identifiants de questions à ne pas retirer.'),
+      count: z.number().describe('Number of questions to draw, an integer from 1 to 50.'),
+      excludeIds: z.array(z.string()).optional().describe('IDs of questions that must not be drawn.'),
     }),
     annotations: READ,
     run: (ctx, input: { filters?: Criteria; count: number; excludeIds?: string[] }) =>
@@ -107,25 +113,23 @@ export const libraryTools: readonly ToolDef[] = [
   },
   {
     name: 'copy_library_quiz',
-    title: 'Copier un quiz de la bibliothèque',
+    title: 'Copy a library quiz',
     description:
-      'Copie un quiz de la bibliothèque, avec ses questions, dans votre espace : vous en devenez propriétaire. Rend le nouveau quiz. Compte pour la limite des adresses non confirmées.',
+      'Copies a library quiz, with its questions, to your workspace: you become its owner. Returns the new quiz. Counts toward the quiz limit of accounts whose email address is not confirmed.',
     scopes: ['library:read', 'quizzes:write'],
-    input: z.object({ id: z.string().describe('Identifiant du quiz de la bibliothèque.') }),
+    input: z.object({ id: z.string().describe('Library quiz ID.') }),
     annotations: WRITE,
     run: (ctx, input: { id: string }) => duplicateLibraryQuiz(ctx.deps, ctx.actor, input.id),
   },
   {
     name: 'create_quiz_from_library',
-    title: 'Composer un quiz depuis la bibliothèque',
+    title: 'Create a quiz from library questions',
     description:
-      'Crée dans votre espace un quiz intitulé title, composé des questions de la bibliothèque dont vous donnez les identifiants (1 à 100, sans doublon, dans cet ordre). Rend le nouveau quiz.',
+      'Creates a quiz named title in your workspace, made of the library questions whose IDs you give (1 to 100, no duplicates, in that order). Returns the new quiz.',
     scopes: ['library:read', 'quizzes:write'],
     input: z.object({
-      title: z.string().describe('Titre du nouveau quiz.'),
-      questionIds: z
-        .array(z.string())
-        .describe('Identifiants de questions de la bibliothèque (search_library_questions).'),
+      title: z.string().describe('Title of the new quiz.'),
+      questionIds: z.array(z.string()).describe('Library question IDs (from search_library_questions).'),
     }),
     annotations: WRITE,
     run: (ctx, input: { title: string; questionIds: string[] }) => composeFromLibrary(ctx.deps, ctx.actor, input),
