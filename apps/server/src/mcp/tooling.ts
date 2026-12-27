@@ -84,9 +84,10 @@ function describeError(error: unknown): { err: string; cause?: string; code?: st
 }
 
 /**
- * Les titres et les descriptions des outils restent en français : ils s'adressent au modèle, qui
- * répond à l'hôte dans sa langue. Un message d'échec, lui, suit la langue de la requête quand le
- * client l'annonce (`Accept-Language`), comme une réponse REST ; à défaut, il reste en français.
+ * Les titres et les descriptions des outils sont en anglais : ils s'adressent au modèle, qui répond à
+ * l'hôte dans sa langue, et à la relecture du répertoire de connecteurs. Un message d'échec, lui,
+ * suit la langue de la requête quand le client l'annonce (`Accept-Language`), comme une réponse
+ * REST ; à défaut, il reste en français.
  */
 async function runTool(ctx: ToolContext, tool: ToolDef, input: unknown): Promise<CallToolResult> {
   const lang = langOf(ctx.request)

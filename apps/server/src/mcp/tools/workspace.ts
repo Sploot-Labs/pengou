@@ -19,8 +19,8 @@ const DESTRUCTIVE = { readOnlyHint: false, destructiveHint: true, openWorldHint:
 // L'e-mail d'invitation part vers un tiers : l'outil touche le monde extérieur.
 const SENDS_MAIL = { readOnlyHint: false, destructiveHint: false, openWorldHint: true } as const
 
-const userId = z.string().describe("Identifiant de l'utilisateur (champ userId rendu par list_members).")
-const invitationId = z.string().describe("Identifiant de l'invitation (champ id rendu par list_invitations).")
+const userId = z.string().describe('User ID (userId field returned by list_members).')
+const invitationId = z.string().describe('Invitation ID (id field returned by list_invitations).')
 
 /** Les deux outils d'envoi n'existent que si Pengou peut envoyer des e-mails. */
 const mailEnabled = (ctx: ToolContext): boolean => ctx.deps.mailer?.enabled === true
@@ -43,37 +43,37 @@ async function limited(
 export const workspaceTools: readonly ToolDef[] = [
   {
     name: 'list_members',
-    title: "Lister les membres de l'espace",
-    description: "Liste les membres de l'espace avec leur rôle (owner, admin ou member). Rend { members }.",
+    title: 'List workspace members',
+    description: 'Lists the workspace members with their role (owner, admin or member). Returns { members }.',
     scopes: ['workspace:manage'],
     annotations: READ,
     run: (ctx) => listMembers(ctx.deps, ctx.workspaceActor),
   },
   {
     name: 'list_invitations',
-    title: 'Lister les invitations en attente',
+    title: 'List pending invitations',
     description:
-      "Liste les invitations en attente de l'espace. Rend { invitations }. Le jeton d'une invitation n'est jamais rendu : il ne circule que dans le lien envoyé par e-mail.",
+      'Lists the pending invitations of the workspace. Returns { invitations }. The token of an invitation is never returned: it only travels in the link sent by email.',
     scopes: ['workspace:manage'],
     annotations: READ,
     run: (ctx) => listInvitations(ctx.deps, ctx.workspaceActor),
   },
   {
     name: 'set_member_role',
-    title: "Changer le rôle d'un membre",
+    title: 'Change a member role',
     description:
-      "Change le rôle d'un membre de l'espace. Seul un propriétaire peut promouvoir ou rétrograder un propriétaire, et le dernier propriétaire ne peut pas être rétrogradé. Rend { userId, role }.",
+      'Changes the role of a workspace member. Only an owner can promote or demote an owner, and the last owner cannot be demoted. Returns { userId, role }.',
     scopes: ['workspace:manage'],
-    input: z.object({ userId, role: z.enum(['owner', 'admin', 'member']).describe('Nouveau rôle.') }),
+    input: z.object({ userId, role: z.enum(['owner', 'admin', 'member']).describe('New role.') }),
     annotations: IDEMPOTENT,
     run: (ctx, input: { userId: string; role: string }) =>
       setMemberRole(ctx.deps, ctx.workspaceActor, input.userId, { role: input.role }),
   },
   {
     name: 'remove_member',
-    title: "Retirer un membre de l'espace",
+    title: 'Remove a workspace member',
     description:
-      "Retire un membre de l'espace et révoque ses invitations en attente. Seul un propriétaire peut retirer un propriétaire, et le dernier propriétaire ne peut pas être retiré. Irréversible : le membre devra être invité de nouveau.",
+      'Removes a member from the workspace and revokes their pending invitations. Only an owner can remove an owner, and the last owner cannot be removed. This cannot be undone: the member has to be invited again.',
     scopes: ['workspace:manage'],
     input: z.object({ userId }),
     annotations: DESTRUCTIVE,
@@ -81,13 +81,13 @@ export const workspaceTools: readonly ToolDef[] = [
   },
   {
     name: 'invite_member',
-    title: 'Inviter un membre',
+    title: 'Invite a member',
     description:
-      "Invite une personne dans l'espace : Pengou lui envoie un e-mail contenant le lien d'invitation. Rend { invitation, emailSent } sans le jeton, que ni vous ni cet outil ne voyez. Rôle admin ou member (member par défaut). Limité à 20 invitations par heure, renvois compris. Si votre propre adresse n'est pas confirmée, l'invitation est créée mais l'e-mail ne part pas (emailSkipped).",
+      'Invites a person to the workspace: Pengou sends them an email with the invitation link. Returns { invitation, emailSent } without the token, which neither you nor this tool can see. Role admin or member (member by default). Limited to 20 invitations per hour, including resends. If your own email address is not confirmed, the invitation is created but the email is not sent (emailSkipped).',
     scopes: ['workspace:manage'],
     input: z.object({
-      email: z.string().describe('Adresse e-mail de la personne à inviter.'),
-      role: z.enum(['admin', 'member']).optional().describe('Rôle proposé (member par défaut).'),
+      email: z.string().describe('Email address of the person to invite.'),
+      role: z.enum(['admin', 'member']).optional().describe('Role offered (member by default).'),
     }),
     annotations: SENDS_MAIL,
     available: mailEnabled,
@@ -96,9 +96,9 @@ export const workspaceTools: readonly ToolDef[] = [
   },
   {
     name: 'resend_invitation',
-    title: 'Renvoyer une invitation',
+    title: 'Resend an invitation',
     description:
-      "Renvoie l'e-mail d'une invitation en attente avec un nouveau lien, ce qui invalide l'ancien. Rend { invitation, emailSent } sans le jeton. Compte dans la limite de 20 invitations par heure.",
+      'Sends the email of a pending invitation again with a new link, which invalidates the previous one. Returns { invitation, emailSent } without the token. Counts toward the limit of 20 invitations per hour.',
     scopes: ['workspace:manage'],
     input: z.object({ invitationId }),
     annotations: SENDS_MAIL,
@@ -108,9 +108,9 @@ export const workspaceTools: readonly ToolDef[] = [
   },
   {
     name: 'revoke_invitation',
-    title: 'Révoquer une invitation',
+    title: 'Revoke an invitation',
     description:
-      'Révoque une invitation en attente : son lien cesse de fonctionner. Irréversible, il faut inviter de nouveau.',
+      'Revokes a pending invitation: its link stops working. This cannot be undone, the person has to be invited again.',
     scopes: ['workspace:manage'],
     input: z.object({ invitationId }),
     annotations: DESTRUCTIVE,

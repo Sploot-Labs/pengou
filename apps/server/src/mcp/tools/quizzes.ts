@@ -17,20 +17,20 @@ import type { ToolDef } from '../tooling.js'
 // plus). Les longueurs et les règles métier restent dans les opérations : l'appelant y retrouve les
 // messages de l'API.
 
-const quizId = z.string().describe('Identifiant du quiz (champ id rendu par list_quizzes ou get_quiz).')
-const questionId = z.string().describe('Identifiant de la question (champ id rendu par get_quiz ou add_questions).')
+const quizId = z.string().describe('Quiz ID (id field returned by list_quizzes or get_quiz).')
+const questionId = z.string().describe('Question ID (id field returned by get_quiz or add_questions).')
 
-const prompt = z.string().describe('Énoncé de la question, tel que les joueurs le liront.')
-const timeLimit = z.number().describe('Temps de réponse en secondes, entier positif.')
+const prompt = z.string().describe('Question prompt, as players will read it.')
+const timeLimit = z.number().describe('Answer time in seconds, a positive integer.')
 const readingTime = z
   .number()
-  .describe("Temps de lecture en secondes avant l'ouverture des réponses, entier positif ou nul (6 par défaut).")
+  .describe('Reading time in seconds before answers open, a non-negative integer (6 by default).')
 const media = z
   .string()
   .describe(
-    "Chemin d'une image déjà envoyée dans l'espace Pengou. Seules les images de l'espace sont acceptées : une adresse externe est refusée.",
+    'Path of an image already uploaded to the Pengou workspace. Only workspace images are accepted: an external URL is rejected.',
   )
-const mediaAlt = z.string().describe("Texte alternatif de l'image, pour les lecteurs d'écran.")
+const mediaAlt = z.string().describe('Alternative text of the image, for screen readers.')
 
 const types = Object.keys(questionTypes) as QuestionType[]
 
@@ -44,7 +44,7 @@ const newQuestion = z.discriminatedUnion(
       timeLimit,
       readingTime: readingTime.optional(),
       payload: questionPayloadSchemas[type].describe(
-        `Contenu propre au type ${type} ; get_context donne le schéma et un exemple.`,
+        `Content specific to the ${type} type; get_context gives the schema and an example.`,
       ),
       media: media.optional(),
       mediaAlt: mediaAlt.optional(),
@@ -55,7 +55,7 @@ const newQuestion = z.discriminatedUnion(
 const questions = z
   .array(newQuestion)
   .max(BULK_QUESTIONS_MAX)
-  .describe(`Questions dans l'ordre voulu, ${BULK_QUESTIONS_MAX} au plus par appel.`)
+  .describe(`Questions in the desired order, at most ${BULK_QUESTIONS_MAX} per call.`)
 
 const READ = { readOnlyHint: true, openWorldHint: false } as const
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const
@@ -65,11 +65,11 @@ const DESTRUCTIVE = { readOnlyHint: false, destructiveHint: true, openWorldHint:
 export const quizTools: readonly ToolDef[] = [
   {
     name: 'list_quizzes',
-    title: 'Lister les quiz',
+    title: 'List quizzes',
     description:
-      "Liste les quiz de l'espace visibles pour vous, avec leur nombre de questions. Rend { quizzes }. Par défaut seuls les quiz actifs sont listés ; archived: true liste les quiz archivés.",
+      'Lists the workspace quizzes you can see, with their number of questions. Returns { quizzes }. Only active quizzes are listed by default; archived: true lists the archived ones.',
     scopes: ['quizzes:read'],
-    input: z.object({ archived: z.boolean().optional().describe('Vrai pour lister les quiz archivés.') }),
+    input: z.object({ archived: z.boolean().optional().describe('True to list the archived quizzes.') }),
     annotations: READ,
     run: async (ctx, input: { archived?: boolean }) => {
       const result = await listQuizzes(ctx.deps, ctx.actor, { archived: input.archived })
@@ -78,9 +78,9 @@ export const quizTools: readonly ToolDef[] = [
   },
   {
     name: 'get_quiz',
-    title: 'Lire un quiz',
+    title: 'Get a quiz',
     description:
-      "Rend { quiz, questions } : le quiz et ses questions dans l'ordre, avec le payload de chacune. Répond « Quiz introuvable. » si le quiz n'existe pas ou ne vous est pas accessible.",
+      'Returns { quiz, questions }: the quiz and its questions in order, with the payload of each one. Fails with a not-found error if the quiz does not exist or is not accessible to you.',
     scopes: ['quizzes:read'],
     input: z.object({ quizId }),
     annotations: READ,
@@ -94,13 +94,13 @@ export const quizTools: readonly ToolDef[] = [
   },
   {
     name: 'create_quiz',
-    title: 'Créer un quiz',
+    title: 'Create a quiz',
     description:
-      "Crée un quiz et, si questions est fourni, toutes ses questions en un seul appel, tout ou rien : si une question est invalide, rien n'est créé et le message désigne la question fautive (position à partir de 1). Rend { quiz, questions }. Appelez d'abord get_context pour connaître le payload attendu pour chaque type de question. Une adresse e-mail non confirmée est limitée à un quiz dans certains espaces.",
+      "Creates a quiz and, if questions is provided, all its questions in a single all-or-nothing call: if one question is invalid, nothing is created and the message names the faulty question (positions start at 1). Returns { quiz, questions }. Call get_context first to learn the payload expected for each question type. Write the quiz in the user's language unless they ask for another one. An account whose email address is not confirmed is limited to one quiz in some workspaces.",
     scopes: ['quizzes:write'],
     input: z.object({
-      title: z.string().describe('Titre du quiz.'),
-      description: z.string().optional().describe('Description du quiz.'),
+      title: z.string().describe('Quiz title.'),
+      description: z.string().optional().describe('Quiz description.'),
       questions: questions.optional(),
     }),
     annotations: WRITE,
@@ -109,14 +109,14 @@ export const quizTools: readonly ToolDef[] = [
   },
   {
     name: 'update_quiz',
-    title: 'Modifier un quiz',
+    title: 'Update a quiz',
     description:
-      "Modifie le titre et/ou la description d'un quiz. Les champs omis restent inchangés. Rend le quiz mis à jour.",
+      'Updates the title and/or the description of a quiz. Omitted fields are left unchanged. Returns the updated quiz.',
     scopes: ['quizzes:write'],
     input: z.object({
       quizId,
-      title: z.string().optional().describe('Nouveau titre.'),
-      description: z.string().nullable().optional().describe('Nouvelle description ; null pour la retirer.'),
+      title: z.string().optional().describe('New title.'),
+      description: z.string().nullable().optional().describe('New description; null to remove it.'),
     }),
     annotations: IDEMPOTENT,
     run: (ctx, input: { quizId: string; title?: string; description?: string | null }) =>
@@ -124,9 +124,9 @@ export const quizTools: readonly ToolDef[] = [
   },
   {
     name: 'archive_quiz',
-    title: 'Archiver un quiz',
+    title: 'Archive a quiz',
     description:
-      'Archive un quiz : il quitte la liste par défaut mais reste récupérable avec restore_quiz. Rend le quiz.',
+      'Archives a quiz: it leaves the default list but can be brought back with restore_quiz. Returns the quiz.',
     scopes: ['quizzes:write'],
     input: z.object({ quizId }),
     annotations: IDEMPOTENT,
@@ -134,9 +134,9 @@ export const quizTools: readonly ToolDef[] = [
   },
   {
     name: 'restore_quiz',
-    title: 'Restaurer un quiz',
+    title: 'Restore a quiz',
     description:
-      'Sort un quiz des archives. Compte comme un quiz actif de plus pour la limite des adresses non confirmées. Rend le quiz.',
+      'Takes a quiz out of the archive. Counts as one more active quiz toward the limit of accounts whose email address is not confirmed. Returns the quiz.',
     scopes: ['quizzes:write'],
     input: z.object({ quizId }),
     annotations: IDEMPOTENT,
@@ -144,9 +144,9 @@ export const quizTools: readonly ToolDef[] = [
   },
   {
     name: 'delete_quiz',
-    title: 'Supprimer un quiz',
+    title: 'Delete a quiz',
     description:
-      'Supprime définitivement un quiz et ses questions. Cette action est irréversible : pour le mettre de côté, utilisez archive_quiz.',
+      'Permanently deletes a quiz and its questions. This cannot be undone: to set it aside instead, use archive_quiz.',
     scopes: ['quizzes:write'],
     input: z.object({ quizId }),
     annotations: DESTRUCTIVE,
@@ -154,8 +154,8 @@ export const quizTools: readonly ToolDef[] = [
   },
   {
     name: 'add_questions',
-    title: 'Ajouter des questions',
-    description: `Ajoute à la fin d'un quiz jusqu'à ${BULK_QUESTIONS_MAX} questions en un seul appel, tout ou rien : si l'une est invalide, aucune n'est ajoutée et le message désigne la question fautive (position à partir de 1). Rend { questions }, les questions créées. Appelez d'abord get_context pour connaître le payload de chaque type.`,
+    title: 'Add questions',
+    description: `Adds up to ${BULK_QUESTIONS_MAX} questions at the end of a quiz in a single all-or-nothing call: if one is invalid, none is added and the message names the faulty question (positions start at 1). Returns { questions }, the created questions. Call get_context first to learn the payload of each type. Write the questions in the language of the quiz.`,
     scopes: ['quizzes:write'],
     input: z.object({ quizId, questions: questions.min(1) }),
     annotations: WRITE,
@@ -166,9 +166,9 @@ export const quizTools: readonly ToolDef[] = [
   },
   {
     name: 'update_question',
-    title: 'Modifier une question',
+    title: 'Update a question',
     description:
-      "Modifie une question. Les champs omis restent inchangés. Le type d'une question ne change pas : pour en changer, supprimez-la et ajoutez-en une nouvelle. Le payload est validé selon le type de la question (voir get_context). media n'accepte que le chemin d'une image déjà envoyée dans l'espace, ou null pour retirer l'image. Rend la question mise à jour.",
+      'Updates a question. Omitted fields are left unchanged. The type of a question cannot change: to change it, delete the question and add a new one. The payload is validated against the question type (see get_context). media only accepts the path of an image already uploaded to the workspace, or null to remove the image. Returns the updated question.',
     scopes: ['quizzes:write'],
     input: z.object({
       quizId,
@@ -176,7 +176,7 @@ export const quizTools: readonly ToolDef[] = [
       prompt: prompt.optional(),
       timeLimit: timeLimit.optional(),
       readingTime: readingTime.optional(),
-      payload: z.unknown().optional().describe('Nouveau payload complet, au format du type de la question.'),
+      payload: z.unknown().optional().describe('Complete new payload, in the format of the question type.'),
       media: media.nullable().optional(),
       mediaAlt: mediaAlt.nullable().optional(),
     }),
@@ -188,8 +188,8 @@ export const quizTools: readonly ToolDef[] = [
   },
   {
     name: 'delete_question',
-    title: 'Supprimer une question',
-    description: "Supprime définitivement une question d'un quiz. Cette action est irréversible.",
+    title: 'Delete a question',
+    description: 'Permanently deletes a question from a quiz. This cannot be undone.',
     scopes: ['quizzes:write'],
     input: z.object({ quizId, questionId }),
     annotations: DESTRUCTIVE,
@@ -198,13 +198,13 @@ export const quizTools: readonly ToolDef[] = [
   },
   {
     name: 'reorder_questions',
-    title: 'Réordonner les questions',
+    title: 'Reorder questions',
     description:
-      "Fixe l'ordre des questions d'un quiz. orderedIds liste les identifiants des questions du quiz dans le nouvel ordre (voir get_quiz).",
+      'Sets the order of the questions of a quiz. orderedIds lists the IDs of the quiz questions in the new order (see get_quiz).',
     scopes: ['quizzes:write'],
     input: z.object({
       quizId,
-      orderedIds: z.array(z.string()).describe('Identifiants des questions, dans le nouvel ordre.'),
+      orderedIds: z.array(z.string()).describe('Question IDs, in the new order.'),
     }),
     annotations: IDEMPOTENT,
     run: (ctx, input: { quizId: string; orderedIds: string[] }) =>
