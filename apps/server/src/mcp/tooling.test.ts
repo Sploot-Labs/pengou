@@ -200,7 +200,7 @@ describe('registerTools', () => {
       name: 'detruire',
       title: 'Détruire',
       description: 'Détruit quelque chose.',
-      annotations: { destructiveHint: true, openWorldHint: false },
+      annotations: { title: 'Détruire', destructiveHint: true, openWorldHint: false },
     })
     expect(listed).not.toHaveProperty('outputSchema')
   })

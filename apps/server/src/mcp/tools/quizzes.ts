@@ -176,7 +176,7 @@ export const quizTools: readonly ToolDef[] = [
       prompt: prompt.optional(),
       timeLimit: timeLimit.optional(),
       readingTime: readingTime.optional(),
-      payload: z.unknown().optional().describe('Complete new payload, in the format of the question type.'),
+      payload: z.looseObject({}).optional().describe('Complete new payload, in the format of the question type.'),
       media: media.nullable().optional(),
       mediaAlt: mediaAlt.nullable().optional(),
     }),

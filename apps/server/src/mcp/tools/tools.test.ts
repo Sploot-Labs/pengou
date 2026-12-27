@@ -22,6 +22,13 @@ describe('définition des outils MCP', () => {
     expect(tool.annotations.readOnlyHint).toBeTypeOf('boolean')
     if (!tool.annotations.readOnlyHint) expect(tool.annotations.destructiveHint).toBeTypeOf('boolean')
 
+    // Le portail refuse un paramètre sans type.
+    const schema = tool.input ? z.toJSONSchema(tool.input, { io: 'input' }) : {}
+    for (const [param, property] of Object.entries(schema.properties ?? {})) {
+      const typed = typeof property === 'object' && ('type' in property || 'anyOf' in property || 'oneOf' in property)
+      expect(typed, param).toBe(true)
+    }
+
     // Textes lus par le modèle : en anglais, descriptions des champs comprises.
     const described: string[] = [tool.title, tool.description]
     if (tool.input) {
