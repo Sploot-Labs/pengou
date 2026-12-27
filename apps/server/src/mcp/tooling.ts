@@ -119,7 +119,9 @@ export function registerTools(server: McpServer, ctx: ToolContext, tools: readon
   for (const tool of tools) {
     if (!tool.scopes.every((scope) => granted.has(scope))) continue
     if (tool.available && !tool.available(ctx)) continue
-    const config = { title: tool.title, description: tool.description, annotations: tool.annotations }
+    // Le titre figure aussi dans les annotations : le répertoire de connecteurs de Claude le lit là.
+    const annotations = { title: tool.title, ...tool.annotations }
+    const config = { title: tool.title, description: tool.description, annotations }
     if (tool.input) {
       server.registerTool(tool.name, { ...config, inputSchema: tool.input }, (args: unknown) =>
         runTool(ctx, tool, args),
