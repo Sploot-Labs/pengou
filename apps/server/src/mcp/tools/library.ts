@@ -41,7 +41,7 @@ export const libraryTools: readonly ToolDef[] = [
     name: 'get_library_filters',
     title: 'Get library filters',
     description:
-      'Returns the filter values accepted by the question library tools: themes, languages, difficulties and audiences. Call it before filtering.',
+      'Returns the filter values accepted by the question library tools: themes, languages, difficulties and audiences.',
     scopes: ['library:read'],
     annotations: READ,
     run: (ctx) => libraryMeta(ctx.deps),

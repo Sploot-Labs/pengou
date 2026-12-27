@@ -37,7 +37,7 @@ export const contextTools: readonly ToolDef[] = [
     name: 'get_context',
     title: 'Get workspace context',
     description:
-      'Returns the Pengou workspace of this connection, your role, the granted permissions and when they expire, then, for each question type, the JSON schema of its payload and a valid example, plus the length limits. Call this tool before creating questions.',
+      'Returns the Pengou workspace of this connection, your role, the granted permissions and when they expire, then, for each question type, the JSON schema of its payload and a valid example, plus the length limits.',
     scopes: [],
     annotations: { readOnlyHint: true, openWorldHint: false },
     run: async (ctx) => {

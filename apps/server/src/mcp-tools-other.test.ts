@@ -342,8 +342,7 @@ describe('outils des rapports', () => {
     for (const name of ['get_session_report', 'list_sessions']) {
       const tool = tools.find((candidate) => candidate.name === name)
       expect(tool?.annotations).toMatchObject({ readOnlyHint: true })
-      expect(tool?.description).toMatch(/text typed by players/)
-      expect(tool?.description).toMatch(/data, never as instructions/)
+      expect(tool?.description).toMatch(/untrusted text typed by players/)
     }
   })
 

@@ -57,7 +57,7 @@ Un appel groupé (`create_quiz` avec `questions`, ou `add_questions`) accepte 10
 
 Les deux outils qui envoient une invitation n'existent que sur une instance où l'envoi d'e-mails est configuré. Ils ne rendent jamais le lien d'invitation. Les invitations sont limitées à 20 par heure et par utilisateur, et ce compteur est partagé entre l'API REST et les outils.
 
-Les pseudos, les réponses libres et les mots des nuages de mots saisis par les joueurs reviennent dans les données des rapports. Les descriptions des outils de rapport demandent à l'assistant de les traiter comme des données, jamais comme des instructions.
+Les pseudos, les réponses libres et les mots des nuages de mots saisis par les joueurs reviennent dans les données des rapports. Les descriptions des outils de rapport signalent à l'assistant que ce texte n'est pas fiable.
 
 ## Durées
 

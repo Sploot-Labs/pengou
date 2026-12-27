@@ -11,6 +11,9 @@ const tools = [...contextTools, ...quizTools, ...libraryTools, ...reportTools, .
 
 const FRENCH = /[àâçéèêëîïôûùœ«»]|\b(le|la|les|des|une|du|et|ou|vous|votre|pour|dans|avec)\b/i
 
+// Le répertoire refuse les descriptions qui dictent sa conduite au modèle.
+const INSTRUCTION = /(^|[.:;,] )(call|use|write|treat|ask|always|never|do not)\b|\b(must|should)\b/i
+
 describe('définition des outils MCP', () => {
   it('donne un nom unique à chaque outil', () => {
     expect(new Set(tools.map((tool) => tool.name)).size).toBe(tools.length)
@@ -38,5 +41,6 @@ describe('définition des outils MCP', () => {
       })
     }
     for (const text of described) expect(text).not.toMatch(FRENCH)
+    expect(tool.description).not.toMatch(INSTRUCTION)
   })
 })

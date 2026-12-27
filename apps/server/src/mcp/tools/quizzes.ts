@@ -96,7 +96,7 @@ export const quizTools: readonly ToolDef[] = [
     name: 'create_quiz',
     title: 'Create a quiz',
     description:
-      "Creates a quiz and, if questions is provided, all its questions in a single all-or-nothing call: if one question is invalid, nothing is created and the message names the faulty question (positions start at 1). Returns { quiz, questions }. Call get_context first to learn the payload expected for each question type. Write the quiz in the user's language unless they ask for another one. An account whose email address is not confirmed is limited to one quiz in some workspaces.",
+      'Creates a quiz and, if questions is provided, all its questions in a single all-or-nothing call: if one question is invalid, nothing is created and the message names the faulty question (positions start at 1). Returns { quiz, questions }. The payload format depends on the question type; get_context returns the schemas. An account whose email address is not confirmed is limited to one quiz in some workspaces.',
     scopes: ['quizzes:write'],
     input: z.object({
       title: z.string().describe('Quiz title.'),
@@ -145,8 +145,7 @@ export const quizTools: readonly ToolDef[] = [
   {
     name: 'delete_quiz',
     title: 'Delete a quiz',
-    description:
-      'Permanently deletes a quiz and its questions. This cannot be undone: to set it aside instead, use archive_quiz.',
+    description: 'Permanently deletes a quiz and its questions. This cannot be undone, unlike archiving.',
     scopes: ['quizzes:write'],
     input: z.object({ quizId }),
     annotations: DESTRUCTIVE,
@@ -155,7 +154,7 @@ export const quizTools: readonly ToolDef[] = [
   {
     name: 'add_questions',
     title: 'Add questions',
-    description: `Adds up to ${BULK_QUESTIONS_MAX} questions at the end of a quiz in a single all-or-nothing call: if one is invalid, none is added and the message names the faulty question (positions start at 1). Returns { questions }, the created questions. Call get_context first to learn the payload of each type. Write the questions in the language of the quiz.`,
+    description: `Adds up to ${BULK_QUESTIONS_MAX} questions at the end of a quiz in a single all-or-nothing call: if one is invalid, none is added and the message names the faulty question (positions start at 1). Returns { questions }, the created questions. The payload format depends on the question type; get_context returns the schemas.`,
     scopes: ['quizzes:write'],
     input: z.object({ quizId, questions: questions.min(1) }),
     annotations: WRITE,
@@ -168,7 +167,7 @@ export const quizTools: readonly ToolDef[] = [
     name: 'update_question',
     title: 'Update a question',
     description:
-      'Updates a question. Omitted fields are left unchanged. The type of a question cannot change: to change it, delete the question and add a new one. The payload is validated against the question type (see get_context). media only accepts the path of an image already uploaded to the workspace, or null to remove the image. Returns the updated question.',
+      'Updates a question. Omitted fields are left unchanged. The type of a question cannot change. The payload is validated against the question type (see get_context). media only accepts the path of an image already uploaded to the workspace, or null to remove the image. Returns the updated question.',
     scopes: ['quizzes:write'],
     input: z.object({
       quizId,
