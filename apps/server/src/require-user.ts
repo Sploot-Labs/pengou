@@ -178,6 +178,10 @@ async function authenticateCredential(
  * Un hôte invité (partie de démonstration, `user.isAnonymous`) n'anime que sa démonstration : il est
  * refusé (403 `GUEST_NOT_ALLOWED`) partout, sauf sur les routes déclarées `config: { guestAllowed: true }`.
  *
+ * Une route déclarée `config: { pendingTermsAllowed: true }` (routes de compte) reste ouverte à une
+ * session dont les CGU sont en attente. Seul ce contrôle est levé : session, refus des invités et refus
+ * des clés API ne changent pas.
+ *
  * Un en-tête `Authorization: Bearer` fait passer par le chemin identifiant (clé API, voir
  * `authenticateCredential`) et jamais par le cookie, même valide. Tout autre requête suit le chemin
  * session, qui pose en plus `request.principal = { user, via: 'session' }`.
@@ -195,7 +199,8 @@ export async function requireUser(request: FastifyRequest, reply: FastifyReply):
     return reply.code(401).send({ error: 'Non authentifié.' })
   }
   const currentVersion = request.server.hasDecorator('legalTermsVersion') ? request.server.legalTermsVersion : null
-  if (termsAcceptanceRequired(session.user, currentVersion)) {
+  const pendingTermsAllowed = request.routeOptions.config.pendingTermsAllowed === true
+  if (!pendingTermsAllowed && termsAcceptanceRequired(session.user, currentVersion)) {
     return reply.code(403).send(TERMS_REQUIRED_BODY)
   }
   const isAnonymous = session.user.isAnonymous === true

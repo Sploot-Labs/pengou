@@ -1,6 +1,7 @@
 import type { Lang } from '@splootlabs/shared/i18n'
 import { describe, expect, it } from 'vitest'
 import {
+  accountDeletedMail,
   escapeHtml,
   feedbackNotificationMail,
   feedbackRequestMail,
@@ -158,6 +159,33 @@ describe('mot de passe modifié, appareils déconnectés', () => {
     expect(mail.text).toContain(phrase)
     expect(mail.html).toContain(escapeHtml(phrase))
     if (signedOut === 'none') expect(mail.text).not.toContain('appareils')
+  })
+})
+
+describe('compte supprimé', () => {
+  it('dit ce qui est parti, ce qui reste à une équipe, et à qui écrire, sans bouton ni lien', () => {
+    const mail = accountDeletedMail({ baseUrl })
+    expect(mail.subject).toBe('Votre compte Pengou a été supprimé')
+    for (const phrase of [
+      "Votre compte Pengou et les données qui n'appartenaient qu'à vous ont été supprimés, comme demandé depuis la page « Mon compte ». Les quiz et rapports créés dans un espace partagé restent à la disposition de l'équipe.",
+      "Si vous n'êtes pas à l'origine de cette demande, contactez l'administrateur de cette instance de Pengou.",
+    ]) {
+      expect(mail.text).toContain(phrase)
+      expect(mail.html).toContain(escapeHtml(phrase))
+    }
+    expect(mail.html).not.toContain('<a ')
+    expect(mail.text).not.toContain('Ouvrez ce lien')
+  })
+  it.each([
+    ['fr', 'Votre compte Pengou a été supprimé', '« Mon compte »'],
+    ['en', 'Your Pengou account was deleted', '"My account"'],
+    ['es', 'Tu cuenta de Pengou se ha eliminado', '«Mi cuenta»'],
+  ] as const)('en %s', (lang, subject, page) => {
+    const mail = accountDeletedMail({ baseUrl, lang })
+    expect(mail.subject).toBe(subject)
+    expect(mail.text).toContain(page)
+    expect(mail.html).toContain(`<html lang="${lang}">`)
+    for (const s of [mail.text, mail.html, mail.subject]) expect(s).not.toMatch(/[·—–’]/)
   })
 })
 

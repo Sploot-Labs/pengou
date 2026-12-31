@@ -137,14 +137,28 @@ export async function scopeForUser(db: Db, tenantId: string, userId: string): Pr
   return tenantScope(db, tenantId, ownerId)
 }
 
-/** Rôle à attribuer à une nouvelle inscription : owner si le tenant n'a encore aucun membre, member sinon. */
-export async function firstMembershipRole(db: Db, tenantId: string): Promise<Role> {
-  const [m] = await db
-    .select({ id: schema.membership.id })
-    .from(schema.membership)
-    .where(eq(schema.membership.tenantId, tenantId))
-    .limit(1)
-  return m ? 'member' : 'owner'
+/**
+ * Fait entrer une nouvelle inscription dans le tenant par défaut (mode single) et rend son rôle : owner
+ * si le tenant n'a encore aucun membre, member sinon. Un tenant qui a des membres mais pas de
+ * propriétaire donne member : un inconnu ne devient jamais propriétaire de l'espace d'une équipe.
+ * La ligne du tenant est verrouillée avant la lecture : deux premières inscriptions simultanées ne
+ * donnent qu'un propriétaire, et une inscription qui croise le départ du dernier membre attend
+ * l'issue de sa suppression.
+ */
+export async function joinDefaultTenant(db: Db, userId: string): Promise<Role> {
+  const tenantId = await ensureDefaultTenant(db)
+  return db.transaction(async (tx) => {
+    await tx.select({ id: schema.tenant.id }).from(schema.tenant).where(eq(schema.tenant.id, tenantId)).for('update')
+    const [present] = await tx
+      .select({ id: schema.membership.id })
+      .from(schema.membership)
+      .where(eq(schema.membership.tenantId, tenantId))
+      .limit(1)
+    const role: Role = present ? 'member' : 'owner'
+    // Imbriquée dans cette transaction, donc sous le même verrou.
+    await ensureMembership(tx as unknown as Db, userId, tenantId, role)
+    return (await getMembershipRole(tx as unknown as Db, userId, tenantId)) ?? role
+  })
 }
 
 /**

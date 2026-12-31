@@ -6,6 +6,7 @@ import type { Mailer } from '@splootlabs/mail'
 import { registerRequireUser } from './require-user.js'
 import { registerWhoamiRoute } from './routes/whoami.js'
 import { registerPreferencesRoutes } from './routes/preferences.js'
+import { registerAccountRoutes } from './routes/account.js'
 import { registerFeedbackRoutes } from './routes/feedback.js'
 import { registerFeedbackEmailRoutes } from './routes/feedback-email.js'
 import { registerOpenApiRoute } from './routes/openapi.js'
@@ -52,6 +53,14 @@ export function registerEditor(
   })
   registerWhoamiRoute(app)
   registerPreferencesRoutes(app, { systemDb: deps.systemDb })
+  // Suppression du compte par son titulaire (session seule, ouverte malgré des CGU en attente).
+  registerAccountRoutes(app, {
+    systemDb: deps.systemDb,
+    auth: deps.auth,
+    config: deps.config,
+    mailer: deps.mailer,
+    mailLogger: deps.mailLogger ?? app.log,
+  })
   // Avis des utilisateurs : encart de l'accueil, refus et envoi (session seule).
   registerFeedbackRoutes(app, {
     systemDb: deps.systemDb,

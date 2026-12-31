@@ -1,6 +1,6 @@
-import { describe, it, expect, afterAll, beforeAll } from 'vitest'
-import { eq } from 'drizzle-orm'
-import { startTestDb, runMigrations, createWorkspace, schema, type Invitation } from '@splootlabs/db'
+import { describe, it, expect, afterAll, beforeAll, vi } from 'vitest'
+import { and, eq, sql } from 'drizzle-orm'
+import { startTestDb, runMigrations, createWorkspace, deleteAccount, schema, type Invitation } from '@splootlabs/db'
 import { loadConfig } from '@splootlabs/shared'
 import { buildTestApp, type TestApp } from './testing/test-app.js'
 import {
@@ -60,6 +60,69 @@ describe('opérations sur les membres', () => {
 
   it('removeMember refuse de retirer le dernier propriétaire', async () => {
     expect(await removeMember(deps, ownerActor, ownerId)).toMatchObject({ ok: false, failure: { status: 409 } })
+  })
+})
+
+describe('opérations sur un membre promu au même moment par la suppression du compte du propriétaire', () => {
+  let n = 0
+
+  /** Lance `act` sur le successeur alors que `deleteAccount` vient de le promouvoir sans avoir validé. */
+  async function duringHandover<T>(act: (leaving: WorkspaceActor, successorId: string) => Promise<T>) {
+    const leavingId = crypto.randomUUID()
+    const successorId = crypto.randomUUID()
+    for (const id of [leavingId, successorId]) {
+      await ctx.db.insert(schema.user).values({ id, name: 'Course', email: `course-${++n}@example.com` })
+    }
+    const space = await createWorkspace(ctx.db, { name: 'Course', ownerId: leavingId })
+    await ctx.db.insert(schema.membership).values({ userId: successorId, tenantId: space.id, role: 'member' })
+    const expiresAt = new Date(Date.now() + 60_000)
+    await ctx.db.insert(schema.verification).values({ id: leavingId, identifier: 'x', value: leavingId, expiresAt })
+
+    const waitForBlocked = (count: number) =>
+      vi.waitFor(
+        async () => {
+          const rows = (await ctx.db.execute(
+            sql`select count(*)::int as n from pg_locks where not granted`,
+          )) as unknown as Array<{ n: number }>
+          expect(rows[0]?.n).toBe(count)
+        },
+        { timeout: 10_000, interval: 20 },
+      )
+    let deletion: ReturnType<typeof deleteAccount> | undefined
+    let action: Promise<T> | undefined
+    await ctx.db.transaction(async (tx) => {
+      // La suppression s'arrête sur ce jeton, une fois le successeur promu.
+      await tx.select().from(schema.verification).where(eq(schema.verification.id, leavingId)).for('update')
+      const choice = { successors: { [space.id]: successorId }, confirmedWipes: [] }
+      deletion = deleteAccount(ctx.db, leavingId, { tenancyMode: 'multi', signupClosed: false }, choice)
+      deletion.catch(() => {})
+      await waitForBlocked(1)
+      action = act({ ...actorOf(leavingId, 'owner'), tenantId: space.id }, successorId)
+      action.catch(() => {})
+      await waitForBlocked(2)
+    })
+    expect(await deletion).toEqual({ ok: true, wipedTenantIds: [] })
+    const result = await action
+    const owners = await ctx.db
+      .select({ userId: schema.membership.userId })
+      .from(schema.membership)
+      .where(and(eq(schema.membership.tenantId, space.id), eq(schema.membership.role, 'owner')))
+    expect(owners).toEqual([{ userId: successorId }])
+    return result
+  }
+
+  it("removeMember : 409, l'espace garde un propriétaire", async () => {
+    expect(await duringHandover((leaving, id) => removeMember(deps, leaving, id))).toMatchObject({
+      ok: false,
+      failure: { status: 409 },
+    })
+  })
+
+  it("setMemberRole : 409, l'espace garde un propriétaire", async () => {
+    expect(await duringHandover((leaving, id) => setMemberRole(deps, leaving, id, { role: 'admin' }))).toMatchObject({
+      ok: false,
+      failure: { status: 409 },
+    })
   })
 })
 

@@ -9,6 +9,7 @@ import {
   type SessionReportQuestion,
   type SessionStatus,
 } from '../api/sessions'
+import { AppHeader } from '../ui/AppHeader'
 import { Button, Logo, PinDisplay } from '../ui'
 import { getLang } from '../i18n/lang'
 import { formatDate as formatLocalDate, formatNumber, t, tp } from '../i18n/t'
@@ -249,19 +250,20 @@ export function SessionReport() {
 
   return (
     <div className="ab-shell">
-      <header className="ab-shell__header">
-        <Logo to="/" />
-        <div style={{ flex: 1, minWidth: 0 }}>
+      <AppHeader
+        brandline={
           <span style={{ color: 'var(--ink-dim)', fontSize: 'var(--fs-small)' }}>
             <Link className="host-link-button" to="/">
               {t("← Retour à l'accueil")}
             </Link>
           </span>
-        </div>
-        <a className="ab-button ab-button--primary" href={`${sessionCsvUrl(session.id)}?lang=${lang}`} download>
-          {t('Exporter en CSV')}
-        </a>
-      </header>
+        }
+        actions={
+          <a className="ab-button ab-button--primary" href={`${sessionCsvUrl(session.id)}?lang=${lang}`} download>
+            {t('Exporter en CSV')}
+          </a>
+        }
+      />
 
       <main className="ab-shell__main" id="contenu-principal" tabIndex={-1}>
         <h1 style={{ marginBottom: 'var(--space-2)' }}>{session.quizTitle}</h1>

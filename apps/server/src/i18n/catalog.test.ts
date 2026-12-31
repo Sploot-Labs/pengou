@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { DELIVERABILITY_MESSAGES } from '@splootlabs/mail'
 import { placeholders } from '@splootlabs/shared/i18n'
-import { authErrorKeys, csvCatalog, INDIRECT_MESSAGES, serverCatalog } from './catalog.js'
+import { authErrorKeys, csvCatalog, exportCatalog, INDIRECT_MESSAGES, serverCatalog } from './catalog.js'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
 const serverSrc = join(here, '..')
@@ -68,6 +68,8 @@ const NEVER_SENT = new Set([
   'Requête MCP sans contexte authentifié',
   '/mcp sans authentification',
   'Quiz créé introuvable dans sa propre transaction',
+  // Coupe le téléchargement d'un export déjà commencé (account-export.ts).
+  'Export : partie {} introuvable',
   // Motifs de refus d'un jeton OAuth (mcp/), écrits dans le journal sous `reason:` et jamais envoyés.
   'terms',
   'rate-limited',
@@ -124,7 +126,10 @@ describe('catalogue du serveur', () => {
 
   it('garde les mêmes marqueurs dans les trois langues', () => {
     const mismatched: string[] = []
-    for (const catalog of [serverCatalog, csvCatalog] as { en: Record<string, string>; es: Record<string, string> }[]) {
+    for (const catalog of [serverCatalog, csvCatalog, exportCatalog] as {
+      en: Record<string, string>
+      es: Record<string, string>
+    }[]) {
       for (const key of Object.keys(catalog.en)) {
         const expected = placeholders(key).join(',')
         for (const lang of ['en', 'es'] as const) {
@@ -139,7 +144,11 @@ describe('catalogue du serveur', () => {
   it('respecte la typographie : traduction non vide, ni tiret cadratin ni demi-cadratin, apostrophe droite', () => {
     const faulty: string[] = []
     for (const lang of ['en', 'es'] as const) {
-      for (const [key, value] of [...Object.entries(serverCatalog[lang]), ...Object.entries(csvCatalog[lang])]) {
+      for (const [key, value] of [
+        ...Object.entries(serverCatalog[lang]),
+        ...Object.entries(csvCatalog[lang]),
+        ...Object.entries(exportCatalog[lang]),
+      ]) {
         if (!value.trim() || /[–—’]/.test(value)) faulty.push(`${lang}: ${key} -> ${value}`)
       }
     }

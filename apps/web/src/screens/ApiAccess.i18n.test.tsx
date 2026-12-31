@@ -14,6 +14,7 @@ const FEATURES = {
 vi.mock('../api/features', () => ({ useAuthFeatures: () => FEATURES }))
 vi.mock('../api/auth', () => ({
   signOut: vi.fn(),
+  useSessionOptional: () => null,
   useSession: () => ({ user: { id: 'u', emailVerified: true }, refresh: vi.fn() }),
 }))
 const mockWorkspaceContext = () => ({

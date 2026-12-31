@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { signOut, useSession } from '../api/auth'
 import { ApiError } from '../api/client'
 import { acceptTerms, fetchLegal, formatTermsDate, isLegalActive, type ActiveLegalInfo } from '../api/legal'
@@ -11,8 +11,9 @@ import { ExternalLink } from '../ui/ExternalLink'
 /**
  * Écran bloquant affiché par `<RequireAuth>` quand l'hôte connecté n'a pas accepté la version
  * courante des CGU (compte antérieur, compte créé par un fournisseur tiers, ou CGU modifiées).
- * L'API refuse les routes protégées tant que l'acceptation n'est pas enregistrée ; seules la
- * session, la déconnexion et l'acceptation restent ouvertes, d'où le bouton de déconnexion.
+ * L'API refuse les routes protégées tant que l'acceptation n'est pas enregistrée ; seules restent
+ * ouvertes la session, la déconnexion, l'acceptation et « Mon compte » (`/account` et ses trois
+ * routes `/api/account/*`), d'où le bouton de déconnexion et le lien vers « Mon compte ».
  *
  * Focus sur le titre à l'affichage : l'écran remplace celui que l'hôte attendait, il doit être
  * annoncé tout de suite.
@@ -88,7 +89,7 @@ export function TermsRevalidation() {
     try {
       await signOut()
     } catch {
-      // Au mieux : même raisonnement que Home.handleSignOut.
+      // Au mieux : même raisonnement que la déconnexion du menu de compte.
     } finally {
       await refresh()
       navigate('/login')
@@ -165,6 +166,10 @@ export function TermsRevalidation() {
             </Button>
           </>
         )}
+
+        <p className="join-reassure">
+          <Link to="/account">{t('Exporter mes données ou supprimer mon compte')}</Link>
+        </p>
 
         <p className="join-reassure">
           <Button variant="ghost" type="button" onClick={() => void handleSignOut()} disabled={signingOut}>

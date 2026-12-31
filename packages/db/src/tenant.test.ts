@@ -1,4 +1,5 @@
-import { describe, it, expect, afterAll, beforeAll } from 'vitest'
+import { describe, it, expect, afterAll, beforeAll, vi } from 'vitest'
+import { eq, sql } from 'drizzle-orm'
 import { startTestDb } from './test-helpers.js'
 import { runMigrations } from './migrate.js'
 import {
@@ -7,7 +8,7 @@ import {
   ensureMembership,
   getMembershipRole,
   scopeForUser,
-  firstMembershipRole,
+  joinDefaultTenant,
 } from './tenant.js'
 import * as schema from './schema.js'
 
@@ -101,14 +102,60 @@ describe('RBAC — rôle et scope role-aware (Slice 1)', () => {
     expect(scope.ownerId).toBe(u.id)
   })
 
-  it('firstMembershipRole : owner pour le 1er membre du tenant, member ensuite', async () => {
-    const [t] = await ctx.db.insert(schema.tenant).values({ name: 'role-D' }).returning()
-    const [u1] = await ctx.db
-      .insert(schema.user)
-      .values({ id: crypto.randomUUID(), email: 'f1@x.fr', name: 'F1', emailVerified: false })
-      .returning()
-    expect(await firstMembershipRole(ctx.db, t.id)).toBe('owner')
-    await ensureMembership(ctx.db, u1.id, t.id, 'owner')
-    expect(await firstMembershipRole(ctx.db, t.id)).toBe('member')
+  describe('joinDefaultTenant', () => {
+    async function newUser(name: string): Promise<string> {
+      const [u] = await ctx.db
+        .insert(schema.user)
+        .values({ id: crypto.randomUUID(), email: `${name}@x.fr`, name, emailVerified: false })
+        .returning()
+      return u.id
+    }
+
+    async function emptyDefaultTenant(): Promise<string> {
+      const id = await ensureDefaultTenant(ctx.db)
+      await ctx.db.delete(schema.membership).where(eq(schema.membership.tenantId, id))
+      return id
+    }
+
+    it("des membres mais pas de propriétaire : le nouveau venu n'est que member", async () => {
+      const id = await emptyDefaultTenant()
+      await ensureMembership(ctx.db, await newUser('j0'), id, 'member')
+      const newcomer = await newUser('j5')
+      expect(await joinDefaultTenant(ctx.db, newcomer)).toBe('member')
+      expect(await getMembershipRole(ctx.db, newcomer, id)).toBe('member')
+    })
+
+    it('owner pour le premier membre, member ensuite, sans changer un rôle acquis', async () => {
+      const id = await emptyDefaultTenant()
+      const first = await newUser('j1')
+      const second = await newUser('j2')
+      expect(await joinDefaultTenant(ctx.db, first)).toBe('owner')
+      expect(await joinDefaultTenant(ctx.db, second)).toBe('member')
+      expect(await getMembershipRole(ctx.db, second, id)).toBe('member')
+      expect(await joinDefaultTenant(ctx.db, first)).toBe('owner')
+    })
+
+    it('deux premières inscriptions simultanées : un seul propriétaire', async () => {
+      const id = await emptyDefaultTenant()
+      const users = [await newUser('j3'), await newUser('j4')]
+      let arrivals: Promise<string>[] = []
+      await ctx.db.transaction(async (tx) => {
+        await tx.select().from(schema.tenant).where(eq(schema.tenant.id, id)).for('update')
+        arrivals = users.map((userId) => joinDefaultTenant(ctx.db, userId))
+        for (const arrival of arrivals) arrival.catch(() => {})
+        await vi.waitFor(
+          async () => {
+            const rows = (await ctx.db.execute(
+              sql`select count(*)::int as n from pg_locks where not granted`,
+            )) as unknown as Array<{ n: number }>
+            expect(rows[0].n).toBe(2)
+          },
+          { timeout: 10_000, interval: 20 },
+        )
+      })
+      expect((await Promise.all(arrivals)).sort()).toEqual(['member', 'owner'])
+      const rows = await ctx.db.select().from(schema.membership).where(eq(schema.membership.tenantId, id))
+      expect(rows.map((m) => m.role).sort()).toEqual(['member', 'owner'])
+    })
   })
 })

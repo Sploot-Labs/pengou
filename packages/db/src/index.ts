@@ -13,7 +13,7 @@ export {
   TenantAccessDeniedError,
   getMembershipRole,
   scopeForUser,
-  firstMembershipRole,
+  joinDefaultTenant,
   withTenantTx,
 } from './tenant.js'
 export {
@@ -26,6 +26,7 @@ export {
   listMembers,
   getMemberRole,
   countOwners,
+  lockMemberships,
   setMemberRole,
   removeMember,
   type Workspace,
@@ -105,6 +106,19 @@ export {
 export { saveQnaResult, listQnaResults, type QnaResultItem } from './repos/qna.js'
 export { syncLibrary, normalizeSearch } from './repos/library-sync.js'
 export { countSignupsBySourceAndWeek, type SignupsBySourceRow } from './repos/signups.js'
+export {
+  getDeletionPlan,
+  deleteAccount,
+  wipeTenantContent,
+  type AccountMode,
+  type AccountSpace,
+  type SpaceOutcome,
+  type DeletionBlocker,
+  type DeletionChoice,
+  type DeletionPlan,
+  type DeletionResult,
+} from './repos/account.js'
+export { collectAccountExport, type AccountExportData, type ExportSpace } from './repos/account-export.js'
 export {
   isGuestUser,
   countLiveGuestSessions,

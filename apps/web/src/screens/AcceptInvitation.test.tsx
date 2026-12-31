@@ -3,7 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../api/auth', () => ({ useSession: () => ({ user: null, refresh: vi.fn() }) }))
+vi.mock('../api/auth', () => ({ useSessionOptional: () => null, useSession: () => ({ user: null, refresh: vi.fn() }) }))
 vi.mock('../api/workspace-context', () => ({ useWorkspaces: () => ({ setActive: vi.fn() }) }))
 vi.mock('../api/workspaces', () => ({
   acceptInvitation: vi.fn(),

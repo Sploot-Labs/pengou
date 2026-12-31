@@ -1,4 +1,4 @@
-import { and, eq, like, or } from 'drizzle-orm'
+import { and, asc, eq, inArray, like, or } from 'drizzle-orm'
 import type { Role } from '@splootlabs/shared'
 import type { Db } from './client.js'
 import type { TenantScope } from './tenant.js'
@@ -154,6 +154,20 @@ export async function countOwners(scope: TenantScope): Promise<number> {
     .where(and(eq(schema.membership.tenantId, scope.tenantId), eq(schema.membership.role, 'owner')))
     .for('update')
   return rows.length
+}
+
+/**
+ * Verrouille les adhésions de ces espaces jusqu'à la fin de la transaction, toujours dans l'ordre des
+ * identifiants pour que deux appelants ne s'attendent pas l'un l'autre. À appeler avant de lire un rôle
+ * dont dépend une écriture : les lectures suivantes voient ce que l'autre transaction a validé.
+ */
+export async function lockMemberships(db: Pick<Db, 'select'>, tenantIds: string[]): Promise<void> {
+  await db
+    .select({ id: schema.membership.id })
+    .from(schema.membership)
+    .where(inArray(schema.membership.tenantId, tenantIds))
+    .orderBy(asc(schema.membership.id))
+    .for('update')
 }
 
 /** Change le rôle d'un membre. Renvoie le membership mis à jour, ou null s'il n'existe pas. */

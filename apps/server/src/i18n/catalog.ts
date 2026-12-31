@@ -56,6 +56,7 @@ const en = {
   'La demande est invalide.': 'The request is invalid.',
   'Votre session a expiré. Reconnectez-vous.': 'Your session has expired. Please sign in again.',
   'Trop de tentatives. Patientez un instant puis réessayez.': 'Too many attempts. Wait a moment and try again.',
+  "Trop d'exports en une heure. Réessayez plus tard.": 'Too many exports within an hour. Try again later.',
   'Les adresses e-mail jetables ne sont pas acceptées.': 'Disposable email addresses are not accepted.',
   "Ce domaine ne semble pas pouvoir recevoir d'e-mails. Vérifiez l'adresse.":
     'This domain does not seem able to receive emails. Check the address.',
@@ -289,6 +290,12 @@ const en = {
   'Votre avis a déjà été enregistré avec ce lien.': 'Your feedback has already been recorded with this link.',
   'Ce lien a expiré.': 'This link has expired.',
   'Lien de désinscription invalide.': 'Invalid unsubscribe link.',
+
+  // Suppression du compte
+  'Mot de passe incorrect.': 'Incorrect password.',
+  "Votre compte n'a pas de mot de passe. Définissez-en un d'abord.": 'Your account has no password. Set one first.',
+  'Votre compte ne peut pas être supprimé pour le moment. Relisez le récapitulatif.':
+    'Your account cannot be deleted right now. Review the summary.',
 } as const satisfies Record<string, string>
 
 export type ServerKey = keyof typeof en
@@ -339,6 +346,7 @@ const es: Record<ServerKey, string> = {
   'Adresse de redirection non autorisée.': 'Dirección de redirección no autorizada.',
   'La demande est invalide.': 'La solicitud no es válida.',
   'Votre session a expiré. Reconnectez-vous.': 'Tu sesión ha caducado. Vuelve a iniciar sesión.',
+  "Trop d'exports en une heure. Réessayez plus tard.": 'Demasiadas exportaciones en una hora. Inténtalo más tarde.',
   'Trop de tentatives. Patientez un instant puis réessayez.':
     'Demasiados intentos. Espera un momento y vuelve a intentarlo.',
   'Les adresses e-mail jetables ne sont pas acceptées.': 'No se aceptan correos electrónicos desechables.',
@@ -578,6 +586,13 @@ const es: Record<ServerKey, string> = {
   'Votre avis a déjà été enregistré avec ce lien.': 'Tu opinión ya se ha registrado con este enlace.',
   'Ce lien a expiré.': 'Este enlace ha caducado.',
   'Lien de désinscription invalide.': 'Enlace de baja no válido.',
+
+  // Suppression du compte
+  'Mot de passe incorrect.': 'Contraseña incorrecta.',
+  "Votre compte n'a pas de mot de passe. Définissez-en un d'abord.":
+    'Tu cuenta no tiene contraseña. Define una primero.',
+  'Votre compte ne peut pas être supprimé pour le moment. Relisez le récapitulatif.':
+    'Tu cuenta no se puede eliminar por ahora. Revisa el resumen.',
 }
 
 export const serverCatalog: { en: Record<ServerKey, string>; es: Record<ServerKey, string> } = { en, es }
@@ -727,3 +742,47 @@ const csvEs: Record<CsvKey, string> = {
 
 /** Libellés du rapport CSV d'une partie, à part : ce ne sont pas des messages d'erreur. */
 export const csvCatalog: { en: Record<CsvKey, string>; es: Record<CsvKey, string> } = { en: csvEn, es: csvEs }
+
+const exportEn = {
+  'Export de vos données Pengou du {date}': 'Export of your Pengou data, {date}',
+  'donnees.json : votre profil, vos espaces, vos quiz et leurs questions, vos parties et leurs résultats, vos avis, vos connexions, vos clés API et vos applications connectées. Les dates sont en temps universel (UTC).':
+    'donnees.json: your profile, your spaces, your quizzes and their questions, your games and their results, your feedback, your sign-ins, your API keys and your connected apps. Dates are in universal time (UTC).',
+  "parties/ : un tableau CSV par partie, le même que celui du rapport. Le nom d'un fichier commence par la date de la partie, en temps universel (UTC), ou par « non-demarree » si elle n'a jamais commencé.":
+    'parties/: one CSV table per game, the same as in the report. Each file name starts with the date of the game, in universal time (UTC), or with "non-demarree" if it never started.',
+  "images/ : les images, rangées par espace. Le nom de chaque dossier est l'identifiant de l'espace dans donnees.json.":
+    'images/: the images, sorted by space. Each folder is named after the ID of the space in donnees.json.',
+  "Dans un espace dont vous êtes l'unique membre, tout le contenu est exporté. Dans un espace partagé, l'export se limite à vos quiz, aux images qu'ils utilisent et aux parties que vous avez animées.":
+    'In a space where you are the only member, all content is exported. In a shared space, the export is limited to your quizzes, the images they use and the games you hosted.',
+  "Le contenu laissé dans des espaces que vous avez quittés n'est pas inclus. Vous pouvez le demander à l'administrateur de l'instance.":
+    'Content you left in spaces you quit is not included. You can request it from the administrator of the instance.',
+  "L'export ne contient ni mot de passe, ni clé secrète, ni jeton d'accès.":
+    'The export contains no password, secret key or access token.',
+  'Ces images sont citées par vos quiz mais introuvables sur le serveur. Elles manquent dans cet export :':
+    'Your quizzes refer to these images, but they could not be found on the server. They are missing from this export:',
+} as const satisfies Record<string, string>
+
+export type ExportKey = keyof typeof exportEn
+
+const exportEs: Record<ExportKey, string> = {
+  'Export de vos données Pengou du {date}': 'Exportación de tus datos de Pengou, {date}',
+  'donnees.json : votre profil, vos espaces, vos quiz et leurs questions, vos parties et leurs résultats, vos avis, vos connexions, vos clés API et vos applications connectées. Les dates sont en temps universel (UTC).':
+    'donnees.json: tu perfil, tus espacios, tus quiz y sus preguntas, tus partidas y sus resultados, tus opiniones, tus inicios de sesión, tus claves API y tus aplicaciones conectadas. Las fechas están en tiempo universal (UTC).',
+  "parties/ : un tableau CSV par partie, le même que celui du rapport. Le nom d'un fichier commence par la date de la partie, en temps universel (UTC), ou par « non-demarree » si elle n'a jamais commencé.":
+    'parties/: una tabla CSV por partida, la misma que la del informe. El nombre de cada archivo empieza por la fecha de la partida, en tiempo universal (UTC), o por «non-demarree» si nunca empezó.',
+  "images/ : les images, rangées par espace. Le nom de chaque dossier est l'identifiant de l'espace dans donnees.json.":
+    'images/: las imágenes, ordenadas por espacio. El nombre de cada carpeta es el identificador del espacio en donnees.json.',
+  "Dans un espace dont vous êtes l'unique membre, tout le contenu est exporté. Dans un espace partagé, l'export se limite à vos quiz, aux images qu'ils utilisent et aux parties que vous avez animées.":
+    'En un espacio donde solo estás tú, se exporta todo el contenido. En un espacio compartido, la exportación se limita a tus quiz, a las imágenes que usan y a las partidas que has dirigido.',
+  "Le contenu laissé dans des espaces que vous avez quittés n'est pas inclus. Vous pouvez le demander à l'administrateur de l'instance.":
+    'El contenido que quedó en espacios que dejaste no está incluido. Puedes solicitarlo al administrador de la instancia.',
+  "L'export ne contient ni mot de passe, ni clé secrète, ni jeton d'accès.":
+    'La exportación no contiene contraseñas, claves secretas ni tokens de acceso.',
+  'Ces images sont citées par vos quiz mais introuvables sur le serveur. Elles manquent dans cet export :':
+    'Tus quiz citan estas imágenes, pero no se han encontrado en el servidor. Faltan en esta exportación:',
+}
+
+/** Textes de LISEZMOI.txt dans l'export d'un compte (account-export.ts). */
+export const exportCatalog: { en: Record<ExportKey, string>; es: Record<ExportKey, string> } = {
+  en: exportEn,
+  es: exportEs,
+}

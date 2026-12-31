@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNull, lt, ne, notInArray, sql } from 'dr
 import type { Db } from '../client.js'
 import { user } from '../auth-schema.js'
 import { demoDaily, gameSession, invitation, membership, quiz, tenant } from '../schema.js'
+import { wipeTenantContent } from './account.js'
 
 // Partie de démonstration sans compte : un hôte invité (`user.is_anonymous`) anime le quiz d'exemple
 // dans son espace personnel. Toutes ces fonctions tournent sur la connexion privilégiée : elles
@@ -165,8 +166,7 @@ export async function deleteGuest(db: Db, userId: string): Promise<void> {
         .from(membership)
         .where(and(eq(membership.tenantId, tenantId), ne(membership.userId, userId)))
       if ((others?.n ?? 0) > 0) continue
-      await tx.delete(gameSession).where(eq(gameSession.tenantId, tenantId))
-      await tx.delete(quiz).where(eq(quiz.tenantId, tenantId))
+      await wipeTenantContent(tx, tenantId)
       await tx.delete(tenant).where(eq(tenant.id, tenantId))
     }
     // Ce qui reste à son nom dans un espace partagé : parties animées, parties jouées sur ses

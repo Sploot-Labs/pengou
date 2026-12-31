@@ -17,6 +17,7 @@ vi.mock('../api/library', () => ({
 }))
 vi.mock('../api/auth', () => ({
   signOut: vi.fn(),
+  useSessionOptional: () => null,
   useSession: () => ({ refresh: vi.fn(), user: { email: 'camille@example.com', emailVerified: true } }),
   sendVerificationEmail: vi.fn(),
 }))

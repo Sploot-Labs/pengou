@@ -40,6 +40,7 @@ vi.mock('../api/sessions', () => ({
 }))
 vi.mock('../api/auth', () => ({
   signOut: vi.fn(),
+  useSessionOptional: () => null,
   useSession: () => ({ refresh: vi.fn(), user: { email: 'camille@example.com', emailVerified: true } }),
   sendVerificationEmail: vi.fn(),
 }))
@@ -67,7 +68,6 @@ describe('Home traduit', () => {
     renderHome()
     expect(screen.getByRole('heading', { name: 'Hola' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '+ Nuevo quiz' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
     await waitFor(() => expect(screen.getByText('Culture G')).toBeInTheDocument())
     expect(screen.getByText(/5 preguntas/)).toBeInTheDocument()
     await waitFor(() => expect(screen.getAllByText(/PIN 123456, .*, 0 jugadores/)[0]).toBeInTheDocument())

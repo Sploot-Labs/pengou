@@ -20,6 +20,7 @@ vi.mock('../api/features', () => ({ useAuthFeatures: () => ({ apiKeysEnabled: fa
 let mockUser: Record<string, unknown> = { email: 'camille@example.com', emailVerified: true }
 vi.mock('../api/auth', () => ({
   signOut: vi.fn(),
+  useSessionOptional: () => null,
   useSession: () => ({ refresh: vi.fn(), user: mockUser }),
   sendVerificationEmail: vi.fn(),
 }))

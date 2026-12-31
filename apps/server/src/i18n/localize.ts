@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { interpolate, isLang, matchLang, translate, type Lang, type Params } from '@splootlabs/shared/i18n'
-import { authErrorKeys, csvCatalog, serverCatalog, type CsvKey } from './catalog.js'
+import { authErrorKeys, csvCatalog, exportCatalog, serverCatalog, type CsvKey, type ExportKey } from './catalog.js'
 
 type Headers = Record<string, string | string[] | undefined>
 
@@ -84,6 +84,11 @@ export function localizeMessage(message: string, lang: Lang): string {
 /** Libellé du rapport CSV dans la langue demandée. */
 export function csvLabel(lang: Lang, key: CsvKey, params?: Params): string {
   return translate(csvCatalog, lang, key, params)
+}
+
+/** Texte de la notice d'un export de compte dans la langue demandée. */
+export function exportLabel(lang: Lang, key: ExportKey, params?: Params): string {
+  return translate(exportCatalog, lang, key, params)
 }
 
 /** Réponse JSON portant un champ `error` de type chaîne : champ traduit selon `langOf(request)`. */

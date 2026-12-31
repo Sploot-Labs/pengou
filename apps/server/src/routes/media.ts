@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, rm, rmdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import multipart from '@fastify/multipart'
-import type { Db } from '@splootlabs/db'
+import { getMembershipRole, type Db } from '@splootlabs/db'
 import type { AppConfig } from '@splootlabs/shared'
 import { requireUser, resolveContextOr403 } from '../require-user.js'
 import { sniffImageType } from '../media-sniff.js'
@@ -15,6 +15,13 @@ export const MEDIA_MAX_BYTES = 2 * 1024 * 1024
 type Deps = { systemDb: Db; config: AppConfig; mailEnabled?: boolean }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Efface une image qui vient d'être écrite, et son dossier s'il est vide. */
+async function discardImage(dir: string, fileName: string): Promise<void> {
+  await rm(join(dir, fileName), { force: true })
+  // Dossier non vide (images des autres membres) ou déjà effacé : rien à faire.
+  await rmdir(dir).catch(() => {})
+}
 
 /**
  * `POST /api/media` : envoi d'une image de question (multipart, champ fichier `file`).
@@ -78,6 +85,16 @@ export function registerMediaRoutes(app: FastifyInstance, deps: Deps): void {
         const fileName = `${randomUUID()}.${kind}`
         await mkdir(dir, { recursive: true })
         await writeFile(join(dir, fileName), bytes, { flag: 'wx' })
+        // L'accès a été contrôlé avant la réception du fichier : un compte supprimé depuis a déjà vu son
+        // dossier effacé, que cette écriture vient de recréer. Relu après l'écriture, et non avant : une
+        // suppression validée plus tard effacera elle-même cette image.
+        let stillMember = false
+        try {
+          stillMember = (await getMembershipRole(systemDb, request.user.id, context.tenantId)) !== null
+        } finally {
+          if (!stillMember) await discardImage(dir, fileName)
+        }
+        if (!stillMember) return reply.code(403).send({ error: 'Accès refusé à ce tenant.' })
         return reply.code(201).send({ url: `/uploads/${context.tenantId}/${fileName}` })
       },
     )

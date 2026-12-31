@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { apiDelete, apiGet, apiPatch, apiPost, apiPostForm, ApiError, onTermsAcceptanceRequired } from './client.js'
+import { deletionBlockers } from './account.js'
 import { setActiveTenantId } from './activeTenant.js'
 
 function mockFetchOnce(status: number, body: unknown, ok = status >= 200 && status < 300) {
@@ -183,5 +184,26 @@ describe('client API, revalidation des CGU', () => {
     expect(err).toBeInstanceOf(ApiError)
     expect(err.status).toBe(413)
     expect(err.message).toBe('Image trop lourde (2 Mo max).')
+  })
+})
+
+describe('blocages de la suppression du compte', () => {
+  async function refusal(status: number, body: unknown) {
+    mockFetchOnce(status, body)
+    return apiPost('/api/account/delete', {}).catch((err: unknown) => err)
+  }
+
+  it('lit la liste envoyée par le serveur, vide comprise', async () => {
+    const code = 'ACCOUNT_DELETION_BLOCKED'
+    expect(deletionBlockers(await refusal(409, { error: 'x', code, blockers: ['plan-changed'] }))).toEqual([
+      'plan-changed',
+    ])
+    expect(deletionBlockers(await refusal(409, { error: 'x', code, blockers: [] }))).toEqual([])
+  })
+
+  it('vaut null pour toute autre erreur, ou sans liste : ne pas la confondre avec un compte disparu', async () => {
+    expect(deletionBlockers(await refusal(409, { error: 'x', code: 'ACCOUNT_DELETION_BLOCKED' }))).toBeNull()
+    expect(deletionBlockers(await refusal(409, { error: 'x', blockers: [] }))).toBeNull()
+    expect(deletionBlockers(new TypeError('Failed to fetch'))).toBeNull()
   })
 })

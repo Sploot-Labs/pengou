@@ -18,14 +18,24 @@ function parseJson(text: string | null): unknown {
   }
 }
 
-/** Espace d'une clé API, lu dans son `metadata` (texte JSON), ou `null` s'il est illisible. */
-export function apiKeyTenantId(metadata: string | null): string | null {
-  let value = parseJson(metadata)
+/** Objet JSON d'une colonne texte du plugin, ou `null` s'il est illisible. */
+function parseObject(text: string | null): Record<string, unknown> | null {
+  let value = parseJson(text)
   // Le plugin peut sérialiser deux fois un objet : on déroule une seconde chaîne JSON.
   if (typeof value === 'string') value = parseJson(value)
-  if (typeof value !== 'object' || value === null) return null
-  const tenantId = (value as { tenantId?: unknown }).tenantId
+  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null
+}
+
+/** Espace d'une clé API, lu dans son `metadata` (texte JSON), ou `null` s'il est illisible. */
+export function apiKeyTenantId(metadata: string | null): string | null {
+  const tenantId = parseObject(metadata)?.tenantId
   return typeof tenantId === 'string' && tenantId.length > 0 ? tenantId : null
+}
+
+/** Permissions d'une clé API telles qu'enregistrées, pour les montrer à son titulaire. N'autorise rien. */
+export function apiKeyPermissions(permissions: string | null): string[] {
+  const scopes = parseObject(permissions)?.pengou
+  return Array.isArray(scopes) ? scopes.filter((scope): scope is string => typeof scope === 'string') : []
 }
 
 /**

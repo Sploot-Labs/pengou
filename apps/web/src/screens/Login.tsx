@@ -26,6 +26,8 @@ export function Login() {
   const { refresh, user, loading } = useSession()
   const [searchParams] = useSearchParams()
   const returnTo = safeNextPath(searchParams.get('next'))
+  // Arrivée depuis « Mon compte », après la suppression du compte.
+  const accountDeleted = searchParams.get('compte-supprime') === '1'
   // Provenance d'inscription (voir Signup) : conservée sur le lien « Créer un compte ».
   const from = normalizeSignupSource(searchParams.get('from'))
   // Demande d'autorisation OAuth signée (assistant IA) : la connexion la reprend au lieu d'aller à `/`.
@@ -119,11 +121,19 @@ export function Login() {
 
       <form className="join-card" onSubmit={handleSubmit} noValidate>
         <h1>{t('Connexion')}</h1>
-        <p className="join-subtitle">{t('Content de vous revoir : vos parties vous attendent.')}</p>
+        {!accountDeleted && (
+          <p className="join-subtitle">{t('Content de vous revoir : vos parties vous attendent.')}</p>
+        )}
 
         {passwordReset && (
           <p className="join-status" role="status">
             {t('Mot de passe modifié. Vous pouvez vous connecter.')}
+          </p>
+        )}
+
+        {accountDeleted && (
+          <p className="join-status" role="status">
+            {t('Votre compte a été supprimé.')}
           </p>
         )}
 

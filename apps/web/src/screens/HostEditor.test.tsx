@@ -76,8 +76,11 @@ vi.mock('../api/quizzes', () => ({
 }))
 
 const mockSendVerificationEmail = vi.fn()
+// Le menu de compte ne s'affiche qu'avec une session : `null` par défaut, posée par les tests du menu.
+let menuSession: { user: { email: string }; refresh: () => Promise<void> } | null = null
 vi.mock('../api/auth', () => ({
-  signOut: vi.fn(),
+  signOut: vi.fn(() => Promise.resolve()),
+  useSessionOptional: () => menuSession,
   useSession: () => ({ refresh: vi.fn(), user: { email: 'camille@example.com', emailVerified: false } }),
   sendVerificationEmail: (...args: unknown[]) => mockSendVerificationEmail(...args),
 }))
@@ -105,6 +108,7 @@ function renderEditor() {
       <Routes>
         <Route path="/quizzes/:quizId" element={<HostEditor />} />
         <Route path="/" element={<p>Page d'accueil</p>} />
+        <Route path="/account" element={<p>Page du compte</p>} />
       </Routes>
     </MemoryRouter>,
   )
@@ -575,5 +579,52 @@ describe("HostEditor — envoi d'image et changement de question", () => {
       ),
     )
     expect(mockUpdateQuestion).not.toHaveBeenCalledWith('quiz1', 'quest2', expect.anything())
+  })
+})
+
+describe('HostEditor : sortie par le menu de compte', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    fixtures.quizSource = null
+    fixtures.questionSource = null
+    fixtures.archivedAt = null
+    menuSession = { user: { email: 'camille@example.com' }, refresh: () => Promise.resolve() }
+  })
+  afterEach(() => {
+    cleanup()
+    menuSession = null
+  })
+
+  async function editAndOpenMenu() {
+    renderEditor()
+    fireEvent.change(await screen.findByLabelText('Temps de lecture (s)'), { target: { value: '10' } })
+    // Encore dans le délai d'enregistrement : rien n'est parti.
+    expect(mockUpdateQuestion).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Menu du compte' }))
+  }
+
+  it('enregistre la modification en attente quand on clique « Mon compte »', async () => {
+    await editAndOpenMenu()
+    fireEvent.click(screen.getByRole('link', { name: 'Mon compte' }))
+    expect(screen.getByText('Page du compte')).toBeInTheDocument()
+    expect(mockUpdateQuestion).toHaveBeenCalledWith('quiz1', 'quest1', expect.objectContaining({ readingTime: 10 }))
+  })
+
+  it("enregistre la modification en attente avant de se déconnecter, et attend qu'elle soit écrite", async () => {
+    const { signOut } = await import('../api/auth')
+    let saved: (value: { id: string }) => void = () => {}
+    mockUpdateQuestion.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          saved = resolve
+        }),
+    )
+    await editAndOpenMenu()
+    fireEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }))
+    expect(mockUpdateQuestion).toHaveBeenCalledWith('quiz1', 'quest1', expect.objectContaining({ readingTime: 10 }))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(signOut).not.toHaveBeenCalled()
+    saved({ id: 'quest1' })
+    await waitFor(() => expect(signOut).toHaveBeenCalledOnce())
   })
 })

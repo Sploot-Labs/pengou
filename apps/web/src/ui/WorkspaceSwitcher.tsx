@@ -14,8 +14,9 @@ const ROLE_LABEL: Record<string, WebKey> = { owner: 'propriétaire', admin: 'adm
 export function WorkspaceSwitcher() {
   const ctx = useWorkspacesOptional()
   const { t } = useT()
-  // Hors provider (écran rendu isolément en test) ou en mode single : rien à afficher.
-  if (!ctx || ctx.tenancyMode !== 'multi') return null
+  // Hors provider (écran rendu isolément en test), en mode single ou avec un seul espace : aucun
+  // choix à offrir. La gestion des espaces est dans le menu de compte.
+  if (ctx?.tenancyMode !== 'multi' || ctx.workspaces.length === 1) return null
   const { workspaces, activeTenantId, setActive } = ctx
 
   if (workspaces.length === 0) {
@@ -27,7 +28,7 @@ export function WorkspaceSwitcher() {
   }
 
   return (
-    <div className="ab-workspace-switcher" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+    <div className="ab-workspace-switcher">
       <label htmlFor="ws-switch" className="visually-hidden">
         {t('Workspace actif')}
       </label>
@@ -51,9 +52,6 @@ export function WorkspaceSwitcher() {
           </option>
         ))}
       </select>
-      <Link className="ab-button ab-button--ghost" to="/workspace">
-        {t('Gérer')}
-      </Link>
     </div>
   )
 }

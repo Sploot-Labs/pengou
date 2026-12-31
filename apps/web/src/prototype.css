@@ -401,8 +401,137 @@
 .ab-shell__actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-3);
   flex-wrap: wrap;
+  /* Passées à la ligne, les actions restent à droite : le panneau du menu s'aligne sur ce bord. */
+  margin-left: auto;
+}
+
+/* Menu de compte */
+.account-menu {
+  position: relative;
+}
+
+.account-menu__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--ink-strong);
+  font-family: var(--font-display);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.account-menu__button[aria-expanded="true"] {
+  border-color: var(--brand-2);
+}
+
+.account-menu__panel {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 18rem;
+  max-width: calc(100vw - 2rem);
+  padding: var(--space-3);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+  color: var(--ink-strong);
+}
+
+.account-menu__identity {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.account-menu__link {
+  padding: var(--space-2) 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.account-menu__link:hover {
+  text-decoration: underline;
+}
+
+.account-menu__setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.account-identity {
+  overflow-wrap: anywhere;
+}
+
+.account-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  max-width: 42rem;
+  margin-top: var(--space-6);
+}
+
+/* Précision sous un bouton. */
+.account-hint {
+  font-size: var(--fs-small);
+  color: var(--ink-dim);
+}
+
+/* Récapitulatif de la suppression : ce qui part, puis ce qui reste. */
+.account-recap,
+.account-blocker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.account-recap ul,
+.account-blocker ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+
+/* Ce qui empêche la suppression, ou la condition à remplir d'abord. */
+.account-blocker {
+  align-self: stretch;
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.account-delete-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: min(420px, 100%);
+}
+
+.account-successor-hint {
+  margin-bottom: var(--space-1);
 }
 
 .ab-empty-state {
@@ -636,7 +765,7 @@
 }
 
 /* Sur téléphone, le slogan se tassait sur trois lignes entre le logo et
-   « Se déconnecter » : le logo suffit à identifier l'app. */
+   les actions : le logo suffit à identifier l'app. */
 @media (max-width: 600px) {
   .host-brandline__tagline {
     display: none;
@@ -3324,6 +3453,13 @@ fieldset.host-field > legend {
   border-radius: var(--radius-sm);
   padding: 0.4rem 0.6rem;
   max-width: 16rem;
+}
+
+/* Sur téléphone, le sélecteur d'espace tient sur la même rangée que le menu de compte. */
+@media (max-width: 600px) {
+  .ab-workspace-switcher__select {
+    max-width: 11rem;
+  }
 }
 
 .ab-panel {
