@@ -84,6 +84,8 @@ describe('Slice 3 — workspaces (multi)', () => {
     ).json() as WorkspacesResp
     expect(list.workspaces).toHaveLength(2)
     expect(list.workspaces.some((w) => w.name === 'Équipe Bob' && w.role === 'owner')).toBe(true)
+    // Même forme que la liste : l'écran active le nouvel espace d'après `tenantId`.
+    expect(list.workspaces).toContainEqual(create.json())
     await app.close()
   })
 
