@@ -41,7 +41,8 @@ export function registerWorkspaceRoutes(app: FastifyInstance, deps: Deps): void 
     if (body.name.trim().length > MAX_WORKSPACE_NAME) {
       return reply.code(400).send({ error: `Le nom est trop long (${MAX_WORKSPACE_NAME} caractères max).` })
     }
-    const workspace = await createWorkspace(systemDb, { name: body.name, ownerId: request.user.id })
-    return reply.code(201).send(workspace)
+    const { id, slug, name } = await createWorkspace(systemDb, { name: body.name, ownerId: request.user.id })
+    // Même forme qu'un élément de GET /api/workspaces : l'écran active l'espace d'après `tenantId`.
+    return reply.code(201).send({ tenantId: id, slug, name, role: 'owner' })
   })
 }
