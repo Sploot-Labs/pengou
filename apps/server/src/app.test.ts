@@ -234,6 +234,25 @@ describe("garde d'origine des requêtes mutantes", () => {
     await app.close()
   })
 
+  it.each(['/%61pi/invitations/x/accept', '/api/%69nvitations/x/accept', '/%61%70%69/invitations/x/accept?a=1'])(
+    "la garde suit la route atteinte, quelle que soit l'écriture du chemin : %s",
+    async (url) => {
+      const app = await serveur()
+      const refus = await app.inject({ method: 'POST', url, headers: { origin: 'https://evil.example' } })
+      expect(refus.statusCode).toBe(403)
+      const passe = await app.inject({ method: 'POST', url, headers: { origin: 'http://localhost:3000' } })
+      expect(passe.statusCode).toBe(401)
+      await app.close()
+    },
+  )
+
+  it('un chemin sans route répond 404, sans passer par une route', async () => {
+    const app = await serveur()
+    const res = await app.inject({ method: 'POST', url: '/api/inconnu', headers: { origin: 'http://localhost:3000' } })
+    expect(res.statusCode).toBe(404)
+    await app.close()
+  })
+
   it("un GET avec Origin étrangère n'est pas bloqué par la garde", async () => {
     const app = await serveur()
     const res = await app.inject({ method: 'GET', url: '/health', headers: { origin: 'https://evil.example' } })

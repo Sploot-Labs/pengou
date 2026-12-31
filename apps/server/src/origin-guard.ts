@@ -43,7 +43,7 @@ const METHODES_MUTANTES = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
  * propres serveurs ou depuis son interface web, donc sans `Origin` ou avec une origine étrangère.
  * Exemptée de la garde : la capacité est portée par le jeton signé de la query string, la route
  * n'utilise aucun cookie et l'opération est idempotente (une seule date d'opposition, jamais
- * effacée). Seul ce chemin exact est exempté, query string exclue de la comparaison.
+ * effacée). Seule la route de ce chemin exact est exemptée.
  */
 export const UNSUBSCRIBE_PATH = '/api/emails/unsubscribe'
 
@@ -58,7 +58,9 @@ export function registerOriginGuard(app: FastifyInstance, config: Pick<AppConfig
   const allowed = allowedOrigins(config)
   app.addHook('onRequest', async (request, reply) => {
     if (!METHODES_MUTANTES.has(request.method)) return
-    const chemin = request.url.split('?')[0] ?? ''
+    // La route atteinte, pas l'URL brute : le routeur décode le chemin avant de choisir la route, donc
+    // une même route répond à plusieurs écritures. Sans route (404), le chemin brut suffit.
+    const chemin = request.routeOptions.url ?? request.url.split('?')[0] ?? ''
     if (!chemin.startsWith('/api/') || chemin.startsWith('/api/auth/')) return
     if (chemin === UNSUBSCRIBE_PATH) return
 
