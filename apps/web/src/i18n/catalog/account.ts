@@ -31,7 +31,71 @@ export const account = defineCatalog({
     administrateur: 'administrator',
     'Créer un workspace': 'Create a workspace',
     'Workspace actif': 'Active workspace',
-    Gérer: 'Manage',
+    'Menu du compte': 'Account menu',
+    'Mon compte': 'My account',
+    'Gérer les espaces': 'Manage spaces',
+    'Exporter mes données ou supprimer mon compte': 'Export my data or delete my account',
+
+    // Mon compte
+    'Vos données': 'Your data',
+    "Un fichier ZIP avec vos quiz, vos rapports de partie et vos images. Dans un espace partagé, il ne contient que ce que vous avez créé. Le contenu laissé dans des espaces que vous avez quittés n'y figure pas.":
+      'A ZIP file with your quizzes, your game reports and your images. In a shared space, it only contains what you created. Content you left in spaces you quit is not included.',
+    'Télécharger mes données': 'Download my data',
+    'Cinq téléchargements par heure au maximum.': 'Five downloads per hour at most.',
+    "Dans des espaces que vous avez quittés et qui n'ont plus aucun membre : {content}":
+      'In spaces you left that no longer have any members: {content}',
+    'Dans des espaces que vous avez quittés : {content}': 'In spaces you left: {content}',
+    'Cet espace ({content})': 'This space ({content})',
+    "Vos quiz et vos parties y restent, rattachés à un propriétaire de l'espace ou, à défaut, à son plus ancien membre.":
+      'Your quizzes and games stay there, reassigned to an owner of the space or, if there is none, to its longest-standing member.',
+    "Cet espace n'a que vous comme propriétaire. La personne choisie le deviendra et recevra vos quiz et vos parties.":
+      'You are the only owner of this space. The person you choose will become its owner and receive your quizzes and games.',
+    "Nouveau propriétaire de l'espace": 'New owner of the space',
+    'Supprimer mon compte': 'Delete my account',
+    'Chargement du récapitulatif…': 'Loading the summary…',
+    Supprimés: 'Deleted',
+    'Votre compte, vos avis, vos clés API, vos applications connectées et les invitations que vous avez envoyées':
+      'Your account, your feedback, your API keys, your connected apps and the invitations you sent',
+    "L'espace « {name} » ({content}) avec tout son contenu, images comprises":
+      'The space "{name}" ({content}) with everything in it, images included',
+    'Tout le contenu de cet espace ({content}), images comprises':
+      'Everything in this space ({content}), images included',
+    "L'espace demeure, vide. La prochaine personne qui s'inscrira en deviendra propriétaire.":
+      'The space remains, empty. The next person to sign up will become its owner.',
+    "Conservés par l'équipe": 'Kept by the team',
+    '« {name} » ({content})': '"{name}" ({content})',
+    "Vos quiz et vos parties y restent, rattachés à un propriétaire de l'espace.":
+      'Your quizzes and games stay there, reassigned to an owner of the space.',
+    '{n} quiz': '{n} quizzes',
+    '{n} quiz#one': '{n} quiz',
+    '{n} partie': '{n} game',
+    '{n} parties': '{n} games',
+    'Une partie est en salon ou en cours. Vous pourrez supprimer votre compte quand elle sera terminée.':
+      'A game is in the lobby or in progress. You can delete your account once it has ended.',
+    'Des parties sont en salon ou en cours. Vous pourrez supprimer votre compte quand elles seront terminées.':
+      'Some games are in the lobby or in progress. You can delete your account once they have ended.',
+    "Cette partie se ferme d'elle-même après une période d'inactivité.":
+      'This game closes on its own after a period of inactivity.',
+    "Les inscriptions sont fermées sur cette instance : sans vous, plus personne ne pourrait l'ouvrir. Rouvrez les inscriptions ou nommez d'abord un autre membre.":
+      'Sign-ups are closed on this instance: without you, nobody could open it anymore. Reopen sign-ups or add another member first.',
+    "Votre compte n'a pas de mot de passe. Il en faut un pour confirmer la suppression.":
+      'Your account has no password. You need one to confirm the deletion.',
+    'Pour en définir un :': 'To set one:',
+    "Cette instance n'envoie pas d'e-mails. Contactez l'administrateur pour en définir un.":
+      'This instance does not send emails. Contact the administrator to set one.',
+    "« {name} » n'a que vous comme propriétaire. La personne choisie le deviendra et recevra vos quiz et vos parties.":
+      'You are the only owner of "{name}". The person you choose will become its owner and receive your quizzes and games.',
+    'Nouveau propriétaire de {name}': 'New owner of {name}',
+    'Choisir un membre': 'Choose a member',
+    'Choisissez un membre.': 'Choose a member.',
+    'Supprimer définitivement': 'Delete permanently',
+    'Suppression…': 'Deleting…',
+    'Supprimer votre compte ?': 'Delete your account?',
+    'Cette action est immédiate et ne peut pas être annulée. Téléchargez vos données avant si vous voulez les garder.':
+      'This action is immediate and cannot be undone. Download your data first if you want to keep it.',
+    'Vos espaces ont changé. Relisez le récapitulatif avant de confirmer.':
+      'Your spaces have changed. Read the summary again before confirming.',
+    'Votre compte a été supprimé.': 'Your account has been deleted.',
 
     // ui.tsx
     "Pengou, retour à l'accueil": 'Pengou, back to home',
@@ -250,7 +314,71 @@ export const account = defineCatalog({
     administrateur: 'administrador',
     'Créer un workspace': 'Crear un espacio de trabajo',
     'Workspace actif': 'Espacio de trabajo activo',
-    Gérer: 'Gestionar',
+    'Menu du compte': 'Menú de la cuenta',
+    'Mon compte': 'Mi cuenta',
+    'Gérer les espaces': 'Gestionar los espacios',
+    'Exporter mes données ou supprimer mon compte': 'Exportar mis datos o eliminar mi cuenta',
+
+    // Mon compte
+    'Vos données': 'Tus datos',
+    "Un fichier ZIP avec vos quiz, vos rapports de partie et vos images. Dans un espace partagé, il ne contient que ce que vous avez créé. Le contenu laissé dans des espaces que vous avez quittés n'y figure pas.":
+      'Un archivo ZIP con tus quiz, tus informes de partida y tus imágenes. En un espacio compartido, solo contiene lo que has creado tú. No incluye el contenido que quedó en espacios que dejaste.',
+    'Télécharger mes données': 'Descargar mis datos',
+    'Cinq téléchargements par heure au maximum.': 'Cinco descargas por hora como máximo.',
+    "Dans des espaces que vous avez quittés et qui n'ont plus aucun membre : {content}":
+      'En espacios que dejaste y que ya no tienen ningún miembro: {content}',
+    'Dans des espaces que vous avez quittés : {content}': 'En espacios que dejaste: {content}',
+    'Cet espace ({content})': 'Este espacio ({content})',
+    "Vos quiz et vos parties y restent, rattachés à un propriétaire de l'espace ou, à défaut, à son plus ancien membre.":
+      'Tus quiz y tus partidas permanecen ahí, a nombre de un propietario del espacio o, si no lo hay, de su miembro más antiguo.',
+    "Cet espace n'a que vous comme propriétaire. La personne choisie le deviendra et recevra vos quiz et vos parties.":
+      'Eres la única persona propietaria de este espacio. Quien elijas pasará a serlo y recibirá tus quiz y tus partidas.',
+    "Nouveau propriétaire de l'espace": 'Nuevo propietario del espacio',
+    'Supprimer mon compte': 'Eliminar mi cuenta',
+    'Chargement du récapitulatif…': 'Cargando el resumen…',
+    Supprimés: 'Se eliminan',
+    'Votre compte, vos avis, vos clés API, vos applications connectées et les invitations que vous avez envoyées':
+      'Tu cuenta, tus opiniones, tus claves de API, tus aplicaciones conectadas y las invitaciones que has enviado',
+    "L'espace « {name} » ({content}) avec tout son contenu, images comprises":
+      'El espacio «{name}» ({content}) con todo su contenido, imágenes incluidas',
+    'Tout le contenu de cet espace ({content}), images comprises':
+      'Todo el contenido de este espacio ({content}), imágenes incluidas',
+    "L'espace demeure, vide. La prochaine personne qui s'inscrira en deviendra propriétaire.":
+      'El espacio permanece, vacío. La próxima persona que se registre será su propietaria.',
+    "Conservés par l'équipe": 'Se quedan en el equipo',
+    '« {name} » ({content})': '«{name}» ({content})',
+    "Vos quiz et vos parties y restent, rattachés à un propriétaire de l'espace.":
+      'Tus quiz y tus partidas permanecen ahí, a nombre de un propietario del espacio.',
+    '{n} quiz': '{n} quiz',
+    '{n} quiz#one': '{n} quiz',
+    '{n} partie': '{n} partida',
+    '{n} parties': '{n} partidas',
+    'Une partie est en salon ou en cours. Vous pourrez supprimer votre compte quand elle sera terminée.':
+      'Hay una partida en sala o en curso. Podrás eliminar tu cuenta cuando haya terminado.',
+    'Des parties sont en salon ou en cours. Vous pourrez supprimer votre compte quand elles seront terminées.':
+      'Hay partidas en sala o en curso. Podrás eliminar tu cuenta cuando hayan terminado.',
+    "Cette partie se ferme d'elle-même après une période d'inactivité.":
+      'Esta partida se cierra sola tras un periodo de inactividad.',
+    "Les inscriptions sont fermées sur cette instance : sans vous, plus personne ne pourrait l'ouvrir. Rouvrez les inscriptions ou nommez d'abord un autre membre.":
+      'Los registros están cerrados en esta instancia: sin ti, nadie más podría abrirla. Vuelve a abrir los registros o añade antes a otro miembro.',
+    "Votre compte n'a pas de mot de passe. Il en faut un pour confirmer la suppression.":
+      'Tu cuenta no tiene contraseña. Necesitas una para confirmar la eliminación.',
+    'Pour en définir un :': 'Para definir una:',
+    "Cette instance n'envoie pas d'e-mails. Contactez l'administrateur pour en définir un.":
+      'Esta instancia no envía correos. Contacta con el administrador para definir una.',
+    "« {name} » n'a que vous comme propriétaire. La personne choisie le deviendra et recevra vos quiz et vos parties.":
+      'Eres la única persona propietaria de «{name}». Quien elijas pasará a serlo y recibirá tus quiz y tus partidas.',
+    'Nouveau propriétaire de {name}': 'Nuevo propietario de {name}',
+    'Choisir un membre': 'Elegir un miembro',
+    'Choisissez un membre.': 'Elige un miembro.',
+    'Supprimer définitivement': 'Eliminar definitivamente',
+    'Suppression…': 'Eliminando…',
+    'Supprimer votre compte ?': '¿Eliminar tu cuenta?',
+    'Cette action est immédiate et ne peut pas être annulée. Téléchargez vos données avant si vous voulez les garder.':
+      'Esta acción es inmediata y no se puede deshacer. Descarga tus datos antes si quieres conservarlos.',
+    'Vos espaces ont changé. Relisez le récapitulatif avant de confirmer.':
+      'Tus espacios han cambiado. Vuelve a leer el resumen antes de confirmar.',
+    'Votre compte a été supprimé.': 'Tu cuenta se ha eliminado.',
 
     // ui.tsx
     "Pengou, retour à l'accueil": 'Pengou, volver al inicio',

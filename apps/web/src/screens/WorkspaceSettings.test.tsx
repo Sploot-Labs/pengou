@@ -5,7 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 let mailEnabled = true
 vi.mock('../api/features', () => ({ useAuthFeatures: () => ({ mailEnabled, loading: false }) }))
-vi.mock('../api/auth', () => ({ signOut: vi.fn(), useSession: () => ({ user: { id: 'u' }, refresh: vi.fn() }) }))
+vi.mock('../api/auth', () => ({
+  useSessionOptional: () => null,
+  signOut: vi.fn(),
+  useSession: () => ({ user: { id: 'u' }, refresh: vi.fn() }),
+}))
 const mockWorkspaceContext = {
   tenancyMode: 'multi',
   workspaces: [{ tenantId: 't1', slug: 'college', name: 'Collège', role: 'owner' }],

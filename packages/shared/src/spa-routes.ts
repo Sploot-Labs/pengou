@@ -17,6 +17,7 @@ export const SPA_ROUTES = [
   '/host/:sessionId',
   '/sessions/:sessionId',
   '/workspace',
+  '/account',
   '/access',
   '/oauth/consent',
   '/invitations/:token',

@@ -19,6 +19,7 @@ import { ResetPassword } from './screens/ResetPassword'
 import { RouteError } from './screens/RouteError'
 import { SessionReport } from './screens/SessionReport'
 import { Signup } from './screens/Signup'
+import { Account } from './screens/Account'
 import { ApiAccess } from './screens/ApiAccess'
 import { ApiDocs } from './screens/ApiDocs'
 import { AcceptInvitation } from './screens/AcceptInvitation'
@@ -172,6 +173,15 @@ export const router = createBrowserRouter([
         element: (
           <RequireAuth>
             <WorkspaceSettings />
+          </RequireAuth>
+        ),
+      },
+      {
+        // Mon compte : reste ouvert quand de nouvelles CGU attendent, pour pouvoir partir sans les accepter.
+        path: '/account',
+        element: (
+          <RequireAuth allowPendingTerms>
+            <Account />
           </RequireAuth>
         ),
       },

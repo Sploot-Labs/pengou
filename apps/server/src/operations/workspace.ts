@@ -5,6 +5,7 @@ import {
   listMembers as dbListMembers,
   getMemberRole,
   countOwners,
+  lockMemberships,
   setMemberRole as dbSetMemberRole,
   removeMember as dbRemoveMember,
   revokePendingInvitationsBy,
@@ -86,6 +87,8 @@ export async function setMemberRole(
   const nextRole = input.role
 
   return withTenantTx(deps.appDb, { tenantId: actor.tenantId }, async (scope) => {
+    // Le rôle lu ensuite tient jusqu'au COMMIT, même si la cible est promue au même moment.
+    await lockMemberships(scope.db, [scope.tenantId])
     const currentRole = await getMemberRole(scope, targetUserId)
     if (!currentRole) return fail(404, MEMBER_NOT_FOUND)
 
@@ -113,6 +116,8 @@ export async function removeMember(
   targetUserId: string,
 ): Promise<OpResult<{ ok: true }>> {
   const result = await withTenantTx(deps.appDb, { tenantId: actor.tenantId }, async (scope) => {
+    // Le rôle lu ensuite tient jusqu'au COMMIT, même si la cible est promue au même moment.
+    await lockMemberships(scope.db, [scope.tenantId])
     const currentRole = await getMemberRole(scope, targetUserId)
     if (!currentRole) return fail(404, MEMBER_NOT_FOUND)
     if (currentRole === 'owner' && !hasPermission(actor.role, 'workspace:manage')) {

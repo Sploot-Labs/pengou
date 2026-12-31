@@ -14,6 +14,8 @@ declare module 'fastify' {
     spaAsset?: boolean
     /** Route protégée ouverte à un hôte invité (partie de démonstration), voir requireUser. */
     guestAllowed?: boolean
+    /** Route de session ouverte même quand de nouvelles CGU attendent une acceptation, voir requireUser. */
+    pendingTermsAllowed?: boolean
     /** Permissions exigées d'une clé ou d'un jeton. Absent : route fermée aux identifiants. Tableau vide : ouverte à tout identifiant valide. */
     scopes?: readonly Scope[]
   }

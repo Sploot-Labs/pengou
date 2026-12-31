@@ -66,6 +66,18 @@ describe('Login', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Mot de passe modifié. Vous pouvez vous connecter.')
   })
 
+  it('confirme la suppression du compte avec ?compte-supprime=1', () => {
+    renderLogin(undefined, '?compte-supprime=1')
+    expect(screen.getByRole('status')).toHaveTextContent('Votre compte a été supprimé.')
+    // « Vos parties vous attendent » serait faux ici.
+    expect(screen.queryByText(/vos parties vous attendent/)).not.toBeInTheDocument()
+  })
+
+  it('ne parle pas de suppression sans ce paramètre', () => {
+    renderLogin()
+    expect(screen.queryByText('Votre compte a été supprimé.')).not.toBeInTheDocument()
+  })
+
   function connecter() {
     fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'camille@example.com' } })
     fireEvent.change(screen.getByLabelText('Mot de passe'), { target: { value: 'motdepasse1' } })

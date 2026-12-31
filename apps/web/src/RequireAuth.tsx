@@ -26,8 +26,9 @@ import { Button, Logo } from './ui'
  *    revalidation screen (`TermsRevalidation`), unless `allowPendingTerms`.
  *  - resolved, user present: render the children.
  *
- * `allowPendingTerms` : réservé à l'écran hôte d'une partie en cours. Un passage de version des
- * CGU ne doit jamais couper une partie ; l'écran de revalidation apparaît à la navigation suivante.
+ * `allowPendingTerms` : réservé à l'écran hôte d'une partie en cours et à « Mon compte ». Un passage
+ * de version des CGU ne doit jamais couper une partie ; l'écran de revalidation apparaît à la
+ * navigation suivante. Et refuser les conditions ne doit pas empêcher de gérer son compte.
  */
 export function RequireAuth({
   children,

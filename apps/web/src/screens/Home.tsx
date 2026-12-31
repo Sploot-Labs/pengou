@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { signOut, useSession } from '../api/auth'
+import { useSession } from '../api/auth'
 import { fetchFeedbackStatus } from '../api/feedback'
-import { useAuthFeatures } from '../api/features'
 import { ApiError } from '../api/client'
 import { archiveQuiz, createExampleQuiz, createQuiz, listQuizzes, restoreQuiz, type QuizListItem } from '../api/quizzes'
 import { listSessions, type SessionStatus, type SessionSummary } from '../api/sessions'
@@ -106,26 +105,12 @@ function formatQuestionCount(count: number): string {
 export function Home() {
   useT()
   const navigate = useNavigate()
-  const { refresh: refreshSession, user } = useSession()
+  const { user } = useSession()
   const isAnonymous = user?.isAnonymous === true
-  const { apiKeysEnabled, mcpEnabled } = useAuthFeatures()
-  const [signingOut, setSigningOut] = useState(false)
   // Task 7: "Lancer" on a quiz card reuses the SAME shared socket as
   // `HostEditor`/`HostLive` (see `HostRealtimeLayout` in `routes.tsx`) via this hook, instead of
   // requiring a detour through the editor just to start a game.
   const { launch, launching: gameLaunching, error: launchError } = useLaunchGame()
-
-  async function handleSignOut() {
-    setSigningOut(true)
-    try {
-      await signOut()
-    } catch {
-      // Best-effort — see the identical rationale in HostEditor.handleSignOut.
-    } finally {
-      await refreshSession()
-      navigate('/login')
-    }
-  }
 
   // --- Mes quiz -----------------------------------------------------------
   const [quizzes, setQuizzes] = useState<QuizListItem[]>([])
@@ -343,19 +328,7 @@ export function Home() {
               {t('quiz en direct, open-source, chez vous ou dans le cloud')}
             </span>
           }
-          actions={
-            <>
-              <WorkspaceSwitcher />
-              {(apiKeysEnabled || mcpEnabled) && (
-                <Link className="ab-button ab-button--ghost" to="/access">
-                  {t('Accès API et IA')}
-                </Link>
-              )}
-              <Button variant="ghost" type="button" disabled={signingOut} onClick={() => void handleSignOut()}>
-                {signingOut ? t('Déconnexion…') : t('Se déconnecter')}
-              </Button>
-            </>
-          }
+          actions={<WorkspaceSwitcher />}
         />
       </div>
 

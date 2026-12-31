@@ -151,7 +151,10 @@ Quand la version change, chaque hôte dont la version acceptée diffère (ou qui
 accepté, comme un compte antérieur à la fonction ou créé par un fournisseur OAuth) doit accepter
 la nouvelle version avant de continuer : l'API répond `403` avec le code
 `TERMS_ACCEPTANCE_REQUIRED` sur les routes protégées, et l'app affiche un écran bloquant. La
-lecture de session, la déconnexion et l'acceptation (`POST /api/legal/accept`) restent ouvertes.
+lecture de session, la déconnexion et l'acceptation (`POST /api/legal/accept`) restent ouvertes,
+ainsi que la page « Mon compte » (`/account`) et ses routes `GET /api/account/deletion`,
+`POST /api/account/delete` et `GET /api/account/export` : on peut récupérer ses données et partir
+sans accepter.
 Les joueurs ne sont jamais concernés, et une partie en cours n'est pas coupée : l'écran apparaît
 à la navigation suivante.
 

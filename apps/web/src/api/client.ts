@@ -20,12 +20,15 @@ export class ApiError extends Error {
   readonly status: number
   /** Code machine du serveur quand il en envoie un (`{code}`), ex. `TERMS_ACCEPTANCE_REQUIRED` ou `RESET_PASSWORD_DISABLED`. */
   readonly code?: string
+  /** Corps JSON de la réponse, pour les routes qui y détaillent leur refus (voir `deletionBlockers`). */
+  readonly body?: unknown
 
-  constructor(status: number, message: string, code?: string) {
+  constructor(status: number, message: string, code?: string, body?: unknown) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
+    this.body = body
   }
 }
 
@@ -137,7 +140,7 @@ async function send<T>(
     if (response.status === 403 && code === TERMS_ACCEPTANCE_REQUIRED) {
       for (const listener of termsListeners) listener()
     }
-    throw new ApiError(response.status, message, code)
+    throw new ApiError(response.status, message, code, data)
   }
 
   return data as T

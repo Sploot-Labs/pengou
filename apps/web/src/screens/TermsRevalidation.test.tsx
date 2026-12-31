@@ -61,6 +61,14 @@ describe('TermsRevalidation', () => {
     expect(screen.getByText(/31 octobre 2026/)).toBeInTheDocument()
   })
 
+  it('renvoie vers « Mon compte » pour récupérer ses données ou partir sans accepter', () => {
+    renderScreen()
+    expect(screen.getByRole('link', { name: 'Exporter mes données ou supprimer mon compte' })).toHaveAttribute(
+      'href',
+      '/account',
+    )
+  })
+
   it('propose le lien vers les CGU dans un nouvel onglet, signalé', async () => {
     renderScreen()
     const link = await screen.findByRole('link', { name: /conditions d'utilisation \(s'ouvre dans un nouvel onglet\)/ })

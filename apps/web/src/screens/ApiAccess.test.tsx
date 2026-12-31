@@ -17,6 +17,7 @@ vi.mock('../api/features', () => ({ useAuthFeatures: () => features }))
 let emailVerified = true
 vi.mock('../api/auth', () => ({
   signOut: vi.fn(),
+  useSessionOptional: () => null,
   useSession: () => ({ user: { id: 'u', emailVerified }, refresh: vi.fn() }),
 }))
 let role = 'owner'

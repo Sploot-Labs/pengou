@@ -2,6 +2,8 @@
 export const PG_UNIQUE_VIOLATION = '23505'
 /** Violation de clé étrangère de Postgres : une ligne encore référencée ailleurs. */
 export const PG_FOREIGN_KEY_VIOLATION = '23503'
+/** Interblocage détecté par Postgres, qui a annulé cette transaction. */
+export const PG_DEADLOCK_DETECTED = '40P01'
 
 /** Nombre maximal de `cause` suivies depuis l'erreur levée. */
 const MAX_CAUSE_DEPTH = 5

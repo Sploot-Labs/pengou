@@ -4,9 +4,10 @@ import { Button, type ButtonVariant } from '../ui'
 
 /**
  * Boîte de confirmation modale, même motif accessible que le dialogue « Changer le type de
- * question ? » de `HostEditor` : `role="dialog"` + `aria-modal`, focus posé sur l'action
- * principale à l'ouverture, Tab piégé entre les boutons, Échap ferme, et le focus revient à
- * l'élément qui avait ouvert le dialogue (s'il existe encore ; sinon l'appelant le place).
+ * question ? » de `HostEditor` : `role="dialog"` + `aria-modal`, focus posé à l'ouverture sur
+ * l'action principale (ou sur « Annuler », voir `initialFocus`), Tab piégé entre les boutons, Échap
+ * ferme, et le focus revient à l'élément qui avait ouvert le dialogue (s'il existe encore ; sinon
+ * l'appelant le place).
  * Pendant `pending`, l'action est verrouillée et Échap n'annule plus.
  */
 export function ConfirmDialog({
@@ -18,6 +19,7 @@ export function ConfirmDialog({
   confirmVariant = 'danger',
   pending = false,
   error,
+  initialFocus = 'confirm',
   onConfirm,
   onCancel,
 }: {
@@ -30,21 +32,25 @@ export function ConfirmDialog({
   confirmVariant?: ButtonVariant
   pending?: boolean
   error?: string | null
+  /** `cancel` pour une action irréversible : une seconde pression sur Entrée ne la déclenche pas. */
+  initialFocus?: 'confirm' | 'cancel'
   onConfirm: () => void
   onCancel: () => void
 }) {
   const { t } = useT()
   const dialogRef = useRef<HTMLDivElement>(null)
   const confirmRef = useRef<HTMLButtonElement>(null)
+  const cancelRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    confirmRef.current?.focus()
+    const target = initialFocus === 'cancel' ? cancelRef : confirmRef
+    target.current?.focus()
     return () => {
       // Le bouton d'origine peut avoir disparu (carte retirée après archivage) : rien à restaurer.
       if (opener?.isConnected) opener.focus()
     }
-  }, [])
+  }, [initialFocus])
 
   return (
     <div className="host-dialog__backdrop">
@@ -85,7 +91,7 @@ export function ConfirmDialog({
           </p>
         )}
         <div className="host-dialog__actions">
-          <Button variant="ghost" type="button" onClick={onCancel} disabled={pending}>
+          <Button variant="ghost" type="button" onClick={onCancel} disabled={pending} ref={cancelRef}>
             {t('Annuler')}
           </Button>
           <Button

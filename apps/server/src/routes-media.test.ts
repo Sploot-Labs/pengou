@@ -1,15 +1,32 @@
-import { describe, it, expect, afterAll, beforeAll } from 'vitest'
+import { describe, it, expect, afterAll, beforeAll, vi } from 'vitest'
 import type { FastifyInstance } from 'fastify'
-import { mkdtempSync, existsSync, readdirSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { startTestDb, runMigrations } from '@splootlabs/db'
+import { eq } from 'drizzle-orm'
+import { startTestDb, runMigrations, schema } from '@splootlabs/db'
 import { createAuth } from '@splootlabs/auth'
 import { loadConfig } from '@splootlabs/shared'
 import { buildServer } from './app.js'
 import { registerAuth } from './auth-plugin.js'
 import { registerEditor } from './editor.js'
 import { MEDIA_MAX_BYTES } from './routes/media.js'
+
+/** Exécuté une fois entre le contrôle d'accès d'un envoi et l'écriture de son fichier. */
+const beforeWrite = vi.hoisted(() => ({ run: null as null | (() => Promise<void>) }))
+vi.mock('./media-quota.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./media-quota.js')>()
+  return {
+    ...actual,
+    mediaQuotaRefusal: async (...args: Parameters<typeof actual.mediaQuotaRefusal>) => {
+      const refusal = await actual.mediaQuotaRefusal(...args)
+      const run = beforeWrite.run
+      beforeWrite.run = null
+      await run?.()
+      return refusal
+    },
+  }
+})
 
 let ctx: Awaited<ReturnType<typeof startTestDb>>
 let app: FastifyInstance
@@ -218,4 +235,83 @@ describe('POST /api/media : quota du workspace (multi)', () => {
       rmSync(dir, { recursive: true, force: true })
     }
   })
+})
+
+describe("POST /api/media : départ pendant l'envoi", () => {
+  /** Envoi d'une image par un nouvel hôte ; `during` s'exécute juste avant l'écriture du fichier. */
+  async function uploadWhile(
+    email: string,
+    env: Record<string, string>,
+    during: (h: { server: FastifyInstance; owner: string; tenantId: string; dir: string }) => Promise<void>,
+  ) {
+    const root = mkdtempSync(join(tmpdir(), 'media-depart-'))
+    const config = loadConfig({ NODE_ENV: 'test', MEDIA_DIR: root, ...env })
+    const auth = createAuth(ctx.db, {
+      secret: 'test-secret-at-least-32-chars-long!!',
+      baseURL: 'http://localhost:3000',
+      tenancyMode: config.tenancyMode,
+    })
+    const server = await buildServer(config, { dbStatus: () => 'up' })
+    await registerAuth(server, auth)
+    registerEditor(server, { systemDb: ctx.db, appDb: ctx.appDb, auth, config })
+    try {
+      const owner = await signUp(server, email)
+      const workspaces = await server.inject({ method: 'GET', url: '/api/workspaces', headers: { cookie: owner } })
+      const tenantId = (workspaces.json() as { workspaces: Array<{ tenantId: string }> }).workspaces[0].tenantId
+      const dir = join(root, tenantId)
+      const body = await multipart(png(), 'a.png')
+      beforeWrite.run = () => during({ server, owner, tenantId, dir })
+      const res = await server.inject({
+        method: 'POST',
+        url: '/api/media',
+        headers: { cookie: owner, 'x-tenant-id': tenantId, 'content-type': body.contentType },
+        payload: body.payload,
+      })
+      return { res, left: existsSync(dir) ? readdirSync(dir) : null }
+    } finally {
+      beforeWrite.run = null
+      await server.close()
+      rmSync(root, { recursive: true, force: true })
+    }
+  }
+
+  it("compte supprimé pendant l'envoi : 403, ni image ni dossier sur le disque", async () => {
+    const { res, left } = await uploadWhile(
+      'media-supprime@example.com',
+      { TENANCY_MODE: 'multi' },
+      async ({ server, owner, tenantId }) => {
+        const deletion = await server.inject({
+          method: 'POST',
+          url: '/api/account/delete',
+          headers: { cookie: owner, 'content-type': 'application/json' },
+          payload: { password: 'motdepasse-123456', confirmedWipes: [tenantId] },
+        })
+        expect(deletion.statusCode).toBe(204)
+      },
+    )
+    expect(res.statusCode).toBe(403)
+    expect(res.json()).toEqual({ error: 'Accès refusé à ce tenant.' })
+    expect(left).toBeNull()
+  })
+
+  it.each(['multi', 'single'])(
+    "membre retiré pendant l'envoi (%s) : 403, seule son image est effacée",
+    async (mode) => {
+      const { res, left } = await uploadWhile(
+        `media-retire-${mode}@example.com`,
+        { TENANCY_MODE: mode },
+        async ({ dir }) => {
+          mkdirSync(dir, { recursive: true })
+          writeFileSync(join(dir, 'collegue.png'), 'x')
+          const [person] = await ctx.db
+            .select({ id: schema.user.id })
+            .from(schema.user)
+            .where(eq(schema.user.email, `media-retire-${mode}@example.com`))
+          await ctx.db.delete(schema.membership).where(eq(schema.membership.userId, person.id))
+        },
+      )
+      expect(res.statusCode).toBe(403)
+      expect(left).toEqual(['collegue.png'])
+    },
+  )
 })

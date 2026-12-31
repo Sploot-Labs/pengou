@@ -1,7 +1,6 @@
 import { QNA_DEFAULT_VOTE_SECONDS, QNA_MAX_VOTE_SECONDS, QNA_MIN_VOTE_SECONDS, type QnaPayload } from '@splootlabs/quiz'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { signOut, useSession } from '../api/auth'
 import { ApiError } from '../api/client'
 import { t } from '../i18n/t'
 import { useT } from '../i18n/useT'
@@ -487,27 +486,8 @@ export function HostEditor() {
   // types it optional only because react-router can't know that statically.
   const { quizId } = useParams<{ quizId: string }>()
   const { launch } = useLaunchGame()
-  const { refresh: refreshSession } = useSession()
   const [launching, setLaunching] = useState(false)
   const [launchError, setLaunchError] = useState<string | null>(null)
-  const [signingOut, setSigningOut] = useState(false)
-
-  /** There was previously NO sign-out affordance anywhere in the app (Plan 06 review finding #8) —
-   * `signOut()` was exported from `api/auth.tsx` but called from zero call sites. Best-effort: even
-   * if the server call fails (network blip), clear the client's session state and navigate to
-   * `/login` regardless — staying "logged in" on a screen the host just asked to leave would be
-   * worse than a redundant sign-in prompt. */
-  async function handleSignOut() {
-    setSigningOut(true)
-    try {
-      await signOut()
-    } catch {
-      // Ignored deliberately — see comment above.
-    } finally {
-      await refreshSession()
-      navigate('/login')
-    }
-  }
 
   /** "← Retour à l'accueil" (Task 4 review, carried-over fix): a plain `<Link
    * to="/">` here would navigate away WITHOUT flushing whatever question edit
@@ -1197,29 +1177,23 @@ export function HostEditor() {
               ({title})
             </span>
           }
+          beforeLeave={flushPendingSave}
+          // La raison du blocage n'est affichée qu'une fois, dans le bandeau #host-launch-reason sous le
+          // titre : la répéter ici ferait changer la hauteur de l'en-tête.
           actions={
-            <>
-              <Button variant="ghost" type="button" disabled={signingOut} onClick={() => void handleSignOut()}>
-                {signingOut ? t('Déconnexion…') : t('Se déconnecter')}
-              </Button>
-              {/* La raison du blocage n'est affichée qu'une fois, dans le
-                  bandeau #host-launch-reason sous le titre : la répéter ici
-                  faisait changer la hauteur de l'en-tête et désalignait
-                  « Se déconnecter ». */}
-              <Button
-                variant="primary"
-                type="button"
-                aria-disabled={!canLaunch || launching}
-                aria-describedby={!canLaunch ? 'host-launch-reason' : undefined}
-                onClick={(e) => {
-                  e.preventDefault()
-                  if (!canLaunch || launching) return
-                  void launchGame()
-                }}
-              >
-                {launching ? t('Lancement…') : t('Lancer la partie')}
-              </Button>
-            </>
+            <Button
+              variant="primary"
+              type="button"
+              aria-disabled={!canLaunch || launching}
+              aria-describedby={!canLaunch ? 'host-launch-reason' : undefined}
+              onClick={(e) => {
+                e.preventDefault()
+                if (!canLaunch || launching) return
+                void launchGame()
+              }}
+            >
+              {launching ? t('Lancement…') : t('Lancer la partie')}
+            </Button>
           }
         />
       </div>

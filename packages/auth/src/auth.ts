@@ -25,14 +25,7 @@ import {
   type MailLogger,
 } from '@splootlabs/mail'
 import type { Db } from '@splootlabs/db'
-import {
-  schema,
-  ensureDefaultTenant,
-  ensureMembership,
-  firstMembershipRole,
-  createWorkspace,
-  getWorkspaceChoice,
-} from '@splootlabs/db'
+import { schema, joinDefaultTenant, createWorkspace, getWorkspaceChoice } from '@splootlabs/db'
 import { DEFAULT_LANG, matchLang, type Lang } from '@splootlabs/shared/i18n'
 import { revokeAllCredentialsWithRetry } from './credentials.js'
 import { applySignupSource } from './signup-source.js'
@@ -377,10 +370,8 @@ export function createAuth(db: Db, config: AuthConfig) {
           // (un 2e paramètre contexte, non utilisé ici) — conforme au brief.
           after: async (user) => {
             if ((config.tenancyMode ?? 'single') === 'single') {
-              const tenantId = await ensureDefaultTenant(db)
               // Défaut de rôle (Slice 1) : 1er membre du tenant = owner, suivants = member.
-              const role = await firstMembershipRole(db, tenantId)
-              await ensureMembership(db, user.id, tenantId, role)
+              await joinDefaultTenant(db, user.id)
               return
             }
             // Multi (Slice 3) : chaque inscription obtient un workspace personnel dont elle est
