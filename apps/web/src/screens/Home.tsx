@@ -13,7 +13,7 @@ import { FeedbackDialog } from '../ui/feedback/FeedbackDialog.js'
 import { FeedbackPrompt } from '../ui/feedback/FeedbackPrompt.js'
 import { isQuizLimitError, QuizLimitNotice } from '../ui/QuizLimitNotice.js'
 import { WorkspaceSwitcher } from '../ui/WorkspaceSwitcher.js'
-import { AnswerShape, Button } from '../ui'
+import { AnswerShape, Button, Mascot } from '../ui'
 import { ANSWER_SHAPES } from '../constants'
 import { useT } from '../i18n/useT'
 import { formatDate as formatLocalDate, t, tp } from '../i18n/t'
@@ -339,7 +339,8 @@ export function Home() {
         aria-hidden={archiveTarget || feedbackOpen ? true : undefined}
       >
         <section className="home-hero">
-          <div>
+          <Mascot size={110} />
+          <div className="home-hero__text">
             <h1>{t('Bonjour')}</h1>
             <p className="home-hero__sub">{t('Prêt à lancer une partie\u00a0?')}</p>
           </div>
@@ -418,15 +419,7 @@ export function Home() {
             </div>
           ) : quizzes.length === 0 ? (
             <div className="ab-empty-state">
-              {/* Discreet nod to the brand's answer-shape motif (logo, editor) —
-                  purely decorative, so it stays out of the accessible name. */}
-              <div className="home-empty-motif" aria-hidden="true">
-                {ANSWER_SHAPES.map((shape) => (
-                  <span key={shape} className="home-empty-motif__shape" style={{ color: `var(--ans-${shape})` }}>
-                    <AnswerShape shape={shape} size={22} />
-                  </span>
-                ))}
-              </div>
+              <Mascot size={150} />
               <p>{t('Pas encore de quiz. On vous fait de la place : créez-en un pour démarrer.')}</p>
             </div>
           ) : (
@@ -442,19 +435,19 @@ export function Home() {
                   return (
                     <li key={q.id} className="home-card-item">
                       <Link className="home-card" to={`/quizzes/${q.id}`}>
-                        {/* Corner signature glyph — decorative only, cycles the
-                            4 answer shapes so the dashboard echoes the brand
-                            motif shown in the logo and the editor. */}
-                        <span className="home-card__glyph" aria-hidden="true" style={{ color: `var(--ans-${shape})` }}>
-                          <AnswerShape shape={shape} size={18} />
-                        </span>
                         <span className="home-card__title">{q.title}</span>
                         {q.description && <span className="home-card__desc">{q.description}</span>}
                         <span className="home-card__meta">
-                          {t('Modifié le {date}, {questions}', {
-                            date: formatDateOnly(q.updatedAt),
-                            questions: formatQuestionCount(q.questionCount),
-                          })}
+                          {t('Modifié le {date}', { date: formatDateOnly(q.updatedAt) })}
+                        </span>
+                        {/* Bandeau à la couleur de la forme, affiché en haut par `order` : dans le DOM il suit
+                            le titre, pour que le nom du lien commence toujours par celui du quiz. */}
+                        <span
+                          className="home-card__band"
+                          style={{ background: `var(--ans-${shape})`, color: `var(--ans-${shape}-ink)` }}
+                        >
+                          <AnswerShape shape={shape} size={92} />
+                          {formatQuestionCount(q.questionCount)}
                         </span>
                         <span className="home-card__cta" aria-hidden="true">
                           {t('Ouvrir →')}
@@ -467,7 +460,7 @@ export function Home() {
                           the editor first just to start a game from an already-finished quiz. */}
                       <div className="home-card__actions">
                         <Button
-                          variant="ghost"
+                          variant="play"
                           type="button"
                           className="home-card__launch"
                           disabled={gameLaunching}

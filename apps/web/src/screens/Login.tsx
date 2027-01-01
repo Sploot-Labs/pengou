@@ -8,7 +8,7 @@ import { useT } from '../i18n/useT'
 import { hasOAuthQuery, oauthResumeUrl } from '../api/oauth'
 import { normalizeSignupSource } from '@splootlabs/shared/signup-source'
 import { safeNextPath, nextQuery } from '../nextPath'
-import { Button, Logo } from '../ui'
+import { Button, Logo, Mascot } from '../ui'
 
 interface FieldErrors {
   email?: string
@@ -119,6 +119,7 @@ export function Login() {
     <main className="join-screen" id="contenu-principal" tabIndex={-1}>
       <Logo />
 
+      <Mascot size={180} />
       <form className="join-card" onSubmit={handleSubmit} noValidate>
         <h1>{t('Connexion')}</h1>
         {!accountDeleted && (

@@ -48,6 +48,14 @@ describe('Login', () => {
     Object.defineProperty(window, 'location', { configurable: true, value: realLocation })
   })
 
+  it('pose la mascotte au-dessus de la carte, hors du formulaire', async () => {
+    renderLogin()
+    const mascots = document.querySelectorAll('.ab-mascot')
+    expect(mascots).toHaveLength(1)
+    expect(mascots[0]?.closest('form')).toBeNull()
+    expect(mascots[0]).toHaveAttribute('aria-hidden', 'true')
+  })
+
   it("affiche « Mot de passe oublié ? » quand l'envoi d'e-mail est activé", () => {
     mailEnabled = true
     renderLogin()

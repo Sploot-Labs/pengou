@@ -130,11 +130,16 @@
 
 /* Boutons, variantes du système de design (composant `Button` de ui.tsx) :
    - primary : action principale, aplat --brand ;
+   - play : lancement d'une partie, aplat corail --accent, réservé à cet usage ;
    - ghost : action secondaire, contour --ghost-line et encre --ghost-ink (neutres en clair,
      cyan en sombre pour ne pas paraître gris sur le fond nuit) ;
    - success / danger : actions sémantiques.
    Tout contrôle bouton maison qui n'utilise pas `.ab-button` (flèches de tri, etc.) reprend
    ces mêmes rôles plutôt que --line / --ink, pour rester cohérent dans les deux schémas. */
+.ab-button--play {
+  background: var(--accent);
+  color: var(--play-ink);
+}
 .ab-button--ghost {
   background: transparent;
   border-color: var(--ghost-line, var(--line));
@@ -1077,6 +1082,36 @@ fieldset.host-field > legend {
   display: flex;
   flex-direction: column;
   gap: 22px;
+  padding: 28px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.join-screen:has(> .join-card) {
+  max-width: 430px;
+}
+/* Même carte dans une page qui garde l'en-tête de l'application (invitation). */
+.join-card--page {
+  max-width: 520px;
+  margin: 0 auto;
+}
+/* Mascotte posée sur le bord de la carte (24px de `gap`, puis 30px de chevauchement). */
+.join-screen > .ab-mascot {
+  align-self: center;
+  position: relative;
+  z-index: 1;
+  margin-bottom: -54px;
+}
+.ab-mascot + .join-card {
+  padding-top: 48px;
+}
+@media (max-width: 400px) {
+  .join-screen:has(> .join-card) {
+    padding-inline: 16px;
+  }
+  .join-card {
+    padding-inline: 20px;
+  }
 }
 
 /* Le sous-titre se rattache au titre : on rattrape une partie du gap. */
@@ -1105,18 +1140,12 @@ fieldset.host-field > legend {
 .join-card .join-field input:not([type="checkbox"]) {
   min-height: 48px;
   padding: 0 var(--space-3);
+  background: var(--stage-2);
 }
 
-/* Deux styles de label, volontairement : mono majuscule espacée sur les
-   écrans d'entrée (Join, Connexion, Inscription), sobre en casse de phrase
-   dans l'app animateur (.host-field label). Ne pas mélanger sur un même
-   écran. */
 .join-field > label {
-  font-family: var(--font-mono);
-  font-size: 14px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink-dim);
+  font-weight: 700;
+  color: var(--ink-strong);
 }
 
 /* PIN segmenté : 6 cases creusées, input transparent par-dessus (la saisie
@@ -1139,7 +1168,7 @@ fieldset.host-field > legend {
   align-items: center;
   justify-content: center;
   border-radius: 10px;
-  background: #0e2a4f;
+  background: var(--surface-2);
   box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.4);
   font-family: var(--font-mono);
   font-weight: 500;
@@ -1184,8 +1213,8 @@ fieldset.host-field > legend {
 .prototype-root .join-pseudo {
   height: 60px;
   border-radius: 16px;
-  border: 2px solid #1f4778;
-  background: #12305a;
+  border: 2px solid var(--line);
+  background: var(--surface);
   color: #ffffff;
   padding: 0 18px;
   font-family: var(--font-display);
@@ -1252,7 +1281,7 @@ fieldset.host-field > legend {
 .player-screen {
   display: flex;
   flex-direction: column;
-  min-height: 100%;
+  min-height: 100dvh;
   max-width: 430px;
   margin: 0 auto;
   padding: 40px 16px 24px;
@@ -1305,7 +1334,8 @@ fieldset.host-field > legend {
    place. */
 @media (max-width: 540px) {
   .player-lobby__top,
-  .player-qhead {
+  .player-qhead,
+  .player-verdict__meta {
     padding-right: 52px;
   }
 }
@@ -1410,8 +1440,8 @@ fieldset.host-field > legend {
   gap: 10px;
   padding: 12px 22px;
   border-radius: 999px;
-  background: #0b2545;
-  box-shadow: 0 5px 0 #06162b;
+  background: var(--stage);
+  box-shadow: 0 5px 0 var(--stage-2);
   font-family: var(--font-display);
   font-weight: 600;
   font-size: 22px;
@@ -1914,6 +1944,8 @@ fieldset.host-field > legend {
 
 .player-verdict__title {
   margin: 0;
+  /* L'aplat du verdict porte son encre : la couleur globale des titres serait blanche sur clair. */
+  color: inherit;
   font-family: var(--font-display);
   font-weight: 700;
   line-height: 1.05;
@@ -2025,9 +2057,9 @@ fieldset.host-field > legend {
   border-radius: 20px;
 }
 .player-verdict--juste .player-rankbar {
-  background: #0b2545;
+  background: var(--stage);
   color: #ffffff;
-  box-shadow: 0 6px 0 #06162b;
+  box-shadow: 0 6px 0 var(--stage-2);
 }
 .player-verdict--rate .player-rankbar,
 .player-verdict--timeout .player-rankbar {
@@ -2044,6 +2076,9 @@ fieldset.host-field > legend {
   font-size: var(--fs-small);
   color: var(--ink-dim);
   text-align: center;
+}
+.player-verdict--juste .player-auto-countdown {
+  color: #12305a;
 }
 .player-rankbar__rank strong {
   font-family: var(--font-mono);
@@ -3113,6 +3148,9 @@ fieldset.host-field > legend {
   gap: var(--space-4);
   margin-bottom: var(--space-6);
 }
+.home-hero__text {
+  margin-right: auto;
+}
 .home-hero__sub {
   color: var(--ink-dim);
   margin-top: var(--space-1);
@@ -3134,7 +3172,8 @@ fieldset.host-field > legend {
      le CTA — puis le bouton « Lancer » frère — s'alignent en bas de rangée. */
   flex: 1;
   min-height: 100px;
-  padding: var(--space-4);
+  padding: 0 var(--space-4) var(--space-4);
+  overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -3248,29 +3287,26 @@ fieldset.host-field > legend {
   border-top: 1px solid var(--line);
 }
 
-/* Signature accent — one of the 4 brand answer shapes (Task 5), cycled per
-   card index. Purely decorative (aria-hidden): small, low-opacity, tucked
-   in the bottom-right corner so it never competes with the title or CTA. */
-.home-card__glyph {
-  position: absolute;
-  bottom: var(--space-3);
-  right: var(--space-3);
-  display: inline-flex;
-  opacity: 0.3;
-  pointer-events: none;
-}
-
-/* Empty-state motif — the 4 shapes assembled together, anchoring the empty
-   "Mes quiz" state in the Pengou world. Static, decorative, low-opacity. */
-.home-empty-motif {
+/* Bandeau de la carte : couleur et forme de réponse, une par carte à tour de rôle. La forme est
+   décorative (aria-hidden) et déborde en haut à droite ; le nombre de questions reste lisible. */
+.home-card__band {
+  order: -1;
+  position: relative;
   display: flex;
-  justify-content: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-  opacity: 0.4;
+  align-items: flex-end;
+  flex: none;
+  height: 76px;
+  margin: 0 calc(-1 * var(--space-4)) var(--space-2);
+  padding: 10px var(--space-4);
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-weight: 600;
 }
-.home-empty-motif__shape {
-  display: inline-flex;
+.home-card__band svg {
+  position: absolute;
+  top: -8px;
+  right: 14px;
+  opacity: 0.9;
 }
 
 .home-section__header {
@@ -3600,6 +3636,7 @@ fieldset.host-field > legend {
 }
 .library-card {
   flex: 1;
+  padding-top: var(--space-4);
 }
 .library-questions {
   display: grid;
@@ -3852,14 +3889,13 @@ p.source-credit {
   font-size: 2.25rem;
 }
 
-/* Nuage de mots du grand écran : scène 1600x800 mise à l'échelle dans un cadre 2 / 1. */
+/* Nuage de mots du grand écran : scène 1600x800 mise à l'échelle dans un cadre 2 / 1.
+   Pas de fond propre : le nuage laisse voir celui de l'écran, le même que pour les questions. */
 .bigcloud {
   position: relative;
   width: 100%;
   aspect-ratio: 2 / 1;
   overflow: hidden;
-  border-radius: 12px;
-  background: #0b2545;
   container-type: inline-size;
 }
 .bigcloud__stage {
@@ -3872,26 +3908,6 @@ p.source-credit {
   overflow: hidden;
   font-family: var(--font-display);
   color: #fff;
-  background: radial-gradient(ellipse at 50% 55%, #12305a 0%, #0b2545 55%, #06162b 100%);
-}
-.bigcloud__stage::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(#ffffff 1.2px, transparent 1.6px), radial-gradient(#7fd6f0 1px, transparent 1.4px);
-  background-size:
-    140px 120px,
-    210px 170px;
-  background-position:
-    0 0,
-    60px 40px;
-  opacity: 0.18;
-  animation: bigcloud-twinkle 5s ease-in-out infinite alternate;
-}
-@keyframes bigcloud-twinkle {
-  to {
-    opacity: 0.38;
-  }
 }
 .bigcloud__empty {
   position: absolute;
@@ -3903,7 +3919,7 @@ p.source-credit {
   font-family: var(--font-display);
   font-size: 2.75cqw;
   font-weight: 600;
-  color: #a9c3dd;
+  color: var(--ink-dim);
   pointer-events: none;
 }
 .bigcloud__word {
@@ -3932,7 +3948,7 @@ p.source-credit {
   text-shadow: 0 0 calc(42px / var(--word-scale, 1)) var(--wc-text);
 }
 .bigcloud__word[data-small="true"] .bigcloud__text {
-  opacity: 0.62;
+  opacity: 0.85;
 }
 .bigcloud__text.is-new {
   animation: bigcloud-pop 650ms var(--ease-spring) both;

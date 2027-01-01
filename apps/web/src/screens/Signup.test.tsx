@@ -77,6 +77,14 @@ afterEach(() => {
 describe('Signup avec CGU activées', () => {
   beforeEach(() => mockFetchLegal.mockResolvedValue(LEGAL))
 
+  it('pose la mascotte au-dessus de la carte, hors du formulaire', async () => {
+    renderSignup()
+    const mascots = document.querySelectorAll('.ab-mascot')
+    expect(mascots).toHaveLength(1)
+    expect(mascots[0]?.closest('form')).toBeNull()
+    expect(mascots[0]).toHaveAttribute('aria-hidden', 'true')
+  })
+
   it('affiche deux cases distinctes, non cochées, avec un vrai label', async () => {
     renderSignup()
     const age = await screen.findByRole('checkbox', { name: "J'ai 15 ans ou plus" })

@@ -1182,7 +1182,7 @@ export function HostEditor() {
           // titre : la répéter ici ferait changer la hauteur de l'en-tête.
           actions={
             <Button
-              variant="primary"
+              variant="play"
               type="button"
               aria-disabled={!canLaunch || launching}
               aria-describedby={!canLaunch ? 'host-launch-reason' : undefined}

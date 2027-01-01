@@ -525,7 +525,7 @@ export function Library() {
                         {pending?.id === q.id && pending.action === 'customize' ? t('Création…') : t('Personnaliser')}
                       </Button>
                       <Button
-                        variant="primary"
+                        variant="play"
                         type="button"
                         disabled={pending !== null}
                         aria-label={t('Jouer maintenant au quiz {title}', { title: q.title })}

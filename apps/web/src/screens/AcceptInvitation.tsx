@@ -81,68 +81,66 @@ export function AcceptInvitation() {
     <div className="ab-shell">
       <AppHeader />
       <main className="ab-shell__main" id="contenu-principal" tabIndex={-1}>
-        <section className="home-hero">
-          <div>
-            <h1>{t('Invitation')}</h1>
-            {preview && (
-              <p className="home-hero__sub">
-                {t('Vous êtes invité·e à rejoindre')} <strong>{preview.workspaceName}</strong> {t('en tant que')}{' '}
-                {roleKey ? t(roleKey) : preview.role}.
-              </p>
-            )}
-          </div>
-        </section>
+        <div className="join-card join-card--page">
+          <h1>{t('Invitation')}</h1>
+          {preview && (
+            <p className="join-subtitle">
+              {t('Vous êtes invité·e à rejoindre')} <strong>{preview.workspaceName}</strong> {t('en tant que')}{' '}
+              {roleKey ? t(roleKey) : preview.role}.
+            </p>
+          )}
 
-        {loading && <p role="status">{t("Chargement de l'invitation…")}</p>}
-        {loadError && !loading && (
-          <div className="ab-empty-state">
-            <p role="alert">{loadError}</p>
-            <Link className="ab-button ab-button--primary" to="/">
-              {t("Retour à l'accueil")}
-            </Link>
-          </div>
-        )}
+          {loading && <p role="status">{t("Chargement de l'invitation…")}</p>}
+          {loadError && !loading && (
+            <div className="ab-empty-state">
+              <p role="alert">{loadError}</p>
+              <Link className="ab-button ab-button--primary" to="/">
+                {t("Retour à l'accueil")}
+              </Link>
+            </div>
+          )}
 
-        {preview && !loading && (
-          <section className="ab-panel" style={{ maxWidth: 520 }}>
-            {unusable ? (
-              <p role="alert" className="join-error">
-                {preview.expired
-                  ? t('Cette invitation a expiré. Demandez-en une nouvelle.')
-                  : t('Cette invitation a déjà été utilisée ou révoquée.')}
-              </p>
-            ) : user ? (
-              <>
-                {acceptError && (
-                  <p role="alert" className="join-error">
-                    {acceptError}
+          {preview && !loading && (
+            <>
+              {unusable ? (
+                <p role="alert" className="join-error">
+                  {preview.expired
+                    ? t('Cette invitation a expiré. Demandez-en une nouvelle.')
+                    : t('Cette invitation a déjà été utilisée ou révoquée.')}
+                </p>
+              ) : user ? (
+                <>
+                  {acceptError && (
+                    <p role="alert" className="join-error">
+                      {acceptError}
+                    </p>
+                  )}
+                  <p>
+                    {t('Connecté·e en tant que')} <strong>{user.email}</strong>.
                   </p>
-                )}
-                <p>
-                  {t('Connecté·e en tant que')} <strong>{user.email}</strong>.
-                </p>
-                <Button variant="primary" type="button" disabled={accepting} onClick={() => void handleAccept()}>
-                  {accepting ? t('Acceptation…') : t('Rejoindre {name}', { name: preview.workspaceName })}
-                </Button>
-              </>
-            ) : (
-              <>
-                <p>{t('Connectez-vous ou créez un compte pour rejoindre ce workspace.')}</p>
-                <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-                  <Link className="ab-button ab-button--primary" to={`/login${returnQuery}`}>
-                    {t('Se connecter')}
-                  </Link>
-                  <Link className="ab-button ab-button--ghost" to={`/signup${returnQuery}`}>
-                    {t('Créer un compte')}
-                  </Link>
-                </div>
-                <p className="home-card__meta" style={{ marginTop: 'var(--space-3)' }}>
-                  {t('Revenez sur ce lien une fois connecté·e pour finaliser.')}
-                </p>
-              </>
-            )}
-          </section>
-        )}
+                  <Button variant="primary" type="button" disabled={accepting} onClick={() => void handleAccept()}>
+                    {accepting ? t('Acceptation…') : t('Rejoindre {name}', { name: preview.workspaceName })}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <p>{t('Connectez-vous ou créez un compte pour rejoindre ce workspace.')}</p>
+                  <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+                    <Link className="ab-button ab-button--primary" to={`/login${returnQuery}`}>
+                      {t('Se connecter')}
+                    </Link>
+                    <Link className="ab-button ab-button--ghost" to={`/signup${returnQuery}`}>
+                      {t('Créer un compte')}
+                    </Link>
+                  </div>
+                  <p className="home-card__meta" style={{ marginTop: 'var(--space-3)' }}>
+                    {t('Revenez sur ce lien une fois connecté·e pour finaliser.')}
+                  </p>
+                </>
+              )}
+            </>
+          )}
+        </div>
       </main>
     </div>
   )

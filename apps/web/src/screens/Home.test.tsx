@@ -52,6 +52,7 @@ vi.mock('react-router-dom', async () => {
   return { ...actual, useNavigate: () => mockNavigate }
 })
 
+import type { QuizListItem } from '../api/quizzes'
 import { Home } from './Home'
 
 /** 12 sessions of varied statuses — enough to exercise both the 8-row
@@ -131,9 +132,35 @@ describe('Home', () => {
     // leak any text into the link's accessible name, which still starts
     // with the quiz title.
     expect(screen.getByRole('link', { name: /^Culture G/ })).toBe(card)
-    const glyph = (card as Element).querySelector('.home-card__glyph')
+    const glyph = (card as Element).querySelector('.home-card__band svg')
     expect(glyph).not.toBeNull()
     expect(glyph).toHaveAttribute('aria-hidden', 'true')
+
+    // Le corail (variante play) désigne le lancement d'une partie, et rien d'autre.
+    expect(screen.getByRole('button', { name: 'Lancer' })).toHaveClass('ab-button--play')
+    expect(document.querySelectorAll('.ab-button--play')).toHaveLength(1)
+    expect(document.querySelector('.home-hero .ab-mascot')).not.toBeNull()
+  })
+
+  it.each([
+    [0, '0 question'],
+    [1, '1 question'],
+    [12, '12 questions'],
+  ])('bandeau de carte : %i question(s), même avec un titre très long', async (questionCount, label) => {
+    const { listQuizzes } = await import('../api/quizzes')
+    const title = 'Très long titre '.repeat(13).trim()
+    const [sample] = await listQuizzes()
+    vi.mocked(listQuizzes).mockResolvedValueOnce([{ ...(sample as QuizListItem), title, questionCount }])
+    render(
+      <MotionProvider>
+        <MemoryRouter>
+          <Home />
+        </MemoryRouter>
+      </MotionProvider>,
+    )
+    const card = (await screen.findByText(title)).closest('.home-card') as HTMLElement
+    expect(card.querySelector('.home-card__band')).toHaveTextContent(new RegExp(`^${label}$`))
+    expect(card.querySelector('.home-card__meta')).toHaveTextContent(/^Modifié le [^,]+$/)
   })
 
   it("refus de création faute d'adresse confirmée : message dédié et renvoi sur place", async () => {
@@ -174,11 +201,10 @@ describe('Home', () => {
 
     await waitFor(() => expect(screen.getByText(/on vous fait de la place/i)).toBeInTheDocument())
 
-    // Le motif décoratif de formes est aria-hidden : il ancre visuellement
-    // l'état vide sans être annoncé aux lecteurs d'écran.
-    const motif = document.querySelector('.home-empty-motif')
-    expect(motif).not.toBeNull()
-    expect(motif).toHaveAttribute('aria-hidden', 'true')
+    // La mascotte est décorative : elle ancre l'état vide sans être annoncée aux lecteurs d'écran.
+    const mascot = document.querySelector('.ab-empty-state .ab-mascot')
+    expect(mascot).not.toBeNull()
+    expect(mascot).toHaveAttribute('aria-hidden', 'true')
   })
 
   it("limite l'historique à 8 lignes avec un bouton « Voir tout l'historique »", async () => {

@@ -99,6 +99,7 @@ describe('écran /demo', () => {
     expect(screen.getByText(/En lançant la démonstration, vous acceptez les/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /conditions d'utilisation/ })).toHaveAttribute('href', LEGAL.termsUrl)
     expect(await launchButton()).toBeEnabled()
+    expect(await launchButton()).toHaveClass('ab-button--play')
   })
 
   it("propose le sélecteur de langue, qui retraduit l'écran", async () => {

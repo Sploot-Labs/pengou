@@ -42,6 +42,12 @@ describe('AcceptInvitation (sans session)', () => {
     expect(screen.getByRole('link', { name: 'Créer un compte' })).toHaveAttribute('href', `/signup?next=${next}`)
   })
 
+  it("pose son contenu dans la même carte que les autres écrans d'entrée", async () => {
+    renderAt('/invitations/jeton-1')
+    const heading = await screen.findByRole('heading', { level: 1 })
+    expect(heading.closest('.join-card')).not.toBeNull()
+  })
+
   it('sans preuve, ramène sur le lien nu', async () => {
     renderAt('/invitations/tok123')
     expect(await screen.findByRole('link', { name: 'Se connecter' })).toHaveAttribute(

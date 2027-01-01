@@ -10,7 +10,7 @@
   --font-mono: "DM Mono", "SFMono-Regular", ui-monospace, "Cascadia Code", Consolas, Menlo, monospace;
 
   --stage: var(--pengou-bg);
-  --stage-2: var(--pengou-surface-2);
+  --stage-2: var(--pengou-deep);
   --surface: var(--pengou-surface);
   --surface-2: var(--pengou-surface-2);
   --line: var(--pengou-line);
@@ -29,6 +29,7 @@
      clair en mode sombre et s'effondrerait sur les aplats vifs). Vérifié ≥4.5:1
      dans les deux schémas. */
   --success-ink: #0b2545;
+  --play-ink: #0b2545;
   --danger-ink: var(--pengou-on-danger);
   --grad-brand: linear-gradient(135deg, var(--pengou-cyan), var(--pengou-violet));
 
@@ -71,7 +72,7 @@
 [data-theme="scene"] {
   /* Fond posé sur le wrapper lui-même : la scène ne dépend plus du fond de
      .prototype-root derrière elle. */
-  background: #0b2545;
+  background: var(--stage);
   color: #ffffff;
   min-height: 100vh;
 
@@ -79,27 +80,28 @@
   --font-body: "Nunito Sans", system-ui, ui-sans-serif, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-mono: "DM Mono", "SFMono-Regular", ui-monospace, "Cascadia Code", Consolas, Menlo, monospace;
 
-  /* Banquise en dur : fond nuit polaire, surfaces creusées/en relief, glace
+  /* Palette en dur : fond indigo, surfaces creusées/en relief, glace
      claire pour l'encre forte. */
-  --stage: #0b2545;
-  --stage-2: #06162b;
-  --surface: #12305a;
-  --surface-2: #0e2a4f;
-  --line: #1f4778;
+  --stage: #121a48;
+  --stage-2: #0c1236;
+  --surface: #232e6d;
+  --surface-2: #1b2559;
+  --line: #4555a6;
   --ink: #ffffff;
-  --ink-dim: #a9c3dd;
+  --ink-dim: #c5cff7;
   --ink-strong: #ffffff;
-  --brand: #00a6cc;
-  --brand-2: #7c6bf0;
-  --accent: #ff7a3c;
+  --brand: #35cbec;
+  --brand-2: #9a8bff;
+  --accent: #ff8a52;
   --success: #4fd6a6;
   --warn: #ffd15e;
-  --danger: #ff6b5c;
-  --ghost-line: #2b7f99;
+  --danger: #ff7d70;
+  --ghost-line: #4fa3bd;
   --ghost-ink: #6fd3ee;
   --success-ink: #0b2545;
+  --play-ink: #0b2545;
   --danger-ink: #0b2545;
-  --grad-brand: linear-gradient(135deg, #00a6cc, #7c6bf0);
+  --grad-brand: linear-gradient(135deg, #35cbec, #9a8bff);
 
   /* Réponses — même mapping que le thème `app` (une option, une couleur
      partout). Contraste ≥4.5:1 vérifié sur banquise. */
@@ -134,22 +136,23 @@
   --pengou-cyan: #2cc7e8;
   --pengou-brand: #35cbec;
   --pengou-cyan-soft: #0e3647;
-  --pengou-ink: #bfe4f2;
+  --pengou-ink: #ffffff;
   --pengou-coral: #ff8a52;
   --pengou-yellow: #ffd15e;
   --pengou-violet: #9a8bff;
-  --pengou-bg: #071826;
-  --pengou-surface: #0d2435;
-  --pengou-surface-2: #0a1e2d;
-  --pengou-text: #e8f4fb;
-  --pengou-muted: #9db4c4;
-  --pengou-line: #1c3a52;
+  --pengou-bg: #121a48;
+  --pengou-deep: #0c1236;
+  --pengou-surface: #232e6d;
+  --pengou-surface-2: #1b2559;
+  --pengou-text: #ffffff;
+  --pengou-muted: #c5cff7;
+  --pengou-line: #4555a6;
   --pengou-ok: #53d6a6;
   --pengou-warn: #ffd15e;
-  --pengou-bad: #ff6b5c;
+  --pengou-bad: #ff7d70;
   --pengou-on-danger: #0b2545;
   --pengou-focus: #6fd3ee;
-  --pengou-ghost-line: #2b7f99;
+  --pengou-ghost-line: #4fa3bd;
   --pengou-ghost-ink: #6fd3ee;
 }
 [data-scheme="light"] {
@@ -161,6 +164,7 @@
   --pengou-yellow: #ffc43d;
   --pengou-violet: #7c6bf0;
   --pengou-bg: #eef6fb;
+  --pengou-deep: #f0f7fc;
   --pengou-surface: #ffffff;
   --pengou-surface-2: #f0f7fc;
   --pengou-text: #12222f;

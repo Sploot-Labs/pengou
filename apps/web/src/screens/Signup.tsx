@@ -8,7 +8,7 @@ import { fetchLegal, isLegalActive, type ActiveLegalInfo } from '../api/legal'
 import { LanguageSelect } from '../i18n/LanguageSelect'
 import { useT } from '../i18n/useT'
 import { safeNextPath, nextQuery } from '../nextPath'
-import { Button, Logo } from '../ui'
+import { Button, Logo, Mascot } from '../ui'
 import { EmailSuggestion } from '../ui/EmailSuggestion'
 import { ExternalLink } from '../ui/ExternalLink'
 
@@ -189,6 +189,7 @@ export function Signup() {
     <main className="join-screen" id="contenu-principal" tabIndex={-1}>
       <Logo />
 
+      <Mascot size={180} />
       <form className="join-card" onSubmit={handleSubmit} noValidate>
         <h1>{t('Inscription')}</h1>
         <p className="join-subtitle">{t('On vous fait de la place : quelques infos et votre compte est prêt.')}</p>
