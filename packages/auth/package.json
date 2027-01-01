@@ -16,26 +16,25 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json --customConditions development",
     "test": "vitest run",
-    "auth:generate": "npx @better-auth/cli@latest generate --config better-auth.config.ts --output ../db/src/auth-schema.ts -y"
+    "auth:generate": "npx auth@latest generate --config better-auth.config.ts --output ../db/src/auth-schema.ts -y"
   },
   "dependencies": {
-    "@better-auth/api-key": "1.7.31",
-    "@better-auth/cimd": "1.7.31",
-    "@better-auth/core": "1.7.31",
-    "@better-auth/mcp": "1.7.31",
-    "@better-auth/oauth-provider": "1.7.31",
+    "@better-auth/api-key": "1.7.32",
+    "@better-auth/cimd": "1.7.32",
+    "@better-auth/core": "1.7.32",
+    "@better-auth/mcp": "1.7.32",
+    "@better-auth/oauth-provider": "1.7.32",
     "@better-auth/utils": "0.5.3",
     "@better-fetch/fetch": "1.3.3",
     "@splootlabs/db": "workspace:*",
     "@splootlabs/mail": "workspace:*",
     "@splootlabs/shared": "workspace:*",
-    "better-auth": "1.7.31",
+    "better-auth": "1.7.32",
     "better-call": "1.4.6",
     "kysely": "0.29.10",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@better-auth/cli": "^1.4.21",
     "@types/node": "^24.19.5",
     "drizzle-orm": "^0.45.4"
   }
