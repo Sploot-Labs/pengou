@@ -198,7 +198,7 @@ export function Demo() {
           </div>
         )}
 
-        <Button variant="primary" type="submit" disabled={pending || legalState.status !== 'ready'}>
+        <Button variant="play" type="submit" disabled={pending || legalState.status !== 'ready'}>
           {pending ? t('Lancement…') : t('Lancer la démonstration')}
         </Button>
 

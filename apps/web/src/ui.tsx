@@ -110,7 +110,7 @@ export function Mascot({ size = 180 }: { size?: number }) {
 /* Button                                                                */
 /* ------------------------------------------------------------------ */
 
-export type ButtonVariant = 'primary' | 'ghost' | 'success' | 'danger'
+export type ButtonVariant = 'primary' | 'play' | 'ghost' | 'success' | 'danger'
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant

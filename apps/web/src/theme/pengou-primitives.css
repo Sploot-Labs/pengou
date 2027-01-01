@@ -21,6 +21,7 @@
 
   /* Neutres (biais bleuté neige) */
   --pengou-bg: #eef6fb;
+  --pengou-deep: #f0f7fc;
   --pengou-surface: #ffffff;
   --pengou-surface-2: #f0f7fc;
   --pengou-text: #12222f;
@@ -50,22 +51,23 @@
     --pengou-cyan: #2cc7e8;
     --pengou-brand: #35cbec;
     --pengou-cyan-soft: #0e3647;
-    --pengou-ink: #bfe4f2;
+    --pengou-ink: #ffffff;
     --pengou-coral: #ff8a52;
     --pengou-yellow: #ffd15e;
     --pengou-violet: #9a8bff;
-    --pengou-bg: #071826;
-    --pengou-surface: #0d2435;
-    --pengou-surface-2: #0a1e2d;
-    --pengou-text: #e8f4fb;
-    --pengou-muted: #9db4c4;
-    --pengou-line: #1c3a52;
+    --pengou-bg: #121a48;
+    --pengou-deep: #0c1236;
+    --pengou-surface: #232e6d;
+    --pengou-surface-2: #1b2559;
+    --pengou-text: #ffffff;
+    --pengou-muted: #c5cff7;
+    --pengou-line: #4555a6;
     --pengou-ok: #53d6a6;
     --pengou-warn: #ffd15e;
-    --pengou-bad: #ff6b5c;
+    --pengou-bad: #ff7d70;
     --pengou-on-danger: #0b2545;
     --pengou-focus: #6fd3ee;
-    --pengou-ghost-line: #2b7f99;
+    --pengou-ghost-line: #4fa3bd;
     --pengou-ghost-ink: #6fd3ee;
   }
 }
@@ -80,6 +82,7 @@
   --pengou-yellow: #ffc43d;
   --pengou-violet: #7c6bf0;
   --pengou-bg: #eef6fb;
+  --pengou-deep: #f0f7fc;
   --pengou-surface: #ffffff;
   --pengou-surface-2: #f0f7fc;
   --pengou-text: #12222f;
@@ -97,21 +100,22 @@
   --pengou-cyan: #2cc7e8;
   --pengou-brand: #35cbec;
   --pengou-cyan-soft: #0e3647;
-  --pengou-ink: #bfe4f2;
+  --pengou-ink: #ffffff;
   --pengou-coral: #ff8a52;
   --pengou-yellow: #ffd15e;
   --pengou-violet: #9a8bff;
-  --pengou-bg: #071826;
-  --pengou-surface: #0d2435;
-  --pengou-surface-2: #0a1e2d;
-  --pengou-text: #e8f4fb;
-  --pengou-muted: #9db4c4;
-  --pengou-line: #1c3a52;
+  --pengou-bg: #121a48;
+  --pengou-deep: #0c1236;
+  --pengou-surface: #232e6d;
+  --pengou-surface-2: #1b2559;
+  --pengou-text: #ffffff;
+  --pengou-muted: #c5cff7;
+  --pengou-line: #4555a6;
   --pengou-ok: #53d6a6;
   --pengou-warn: #ffd15e;
-  --pengou-bad: #ff6b5c;
+  --pengou-bad: #ff7d70;
   --pengou-on-danger: #0b2545;
   --pengou-focus: #6fd3ee;
-  --pengou-ghost-line: #2b7f99;
+  --pengou-ghost-line: #4fa3bd;
   --pengou-ghost-ink: #6fd3ee;
 }

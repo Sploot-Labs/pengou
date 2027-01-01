@@ -202,12 +202,7 @@ export function LibraryPreview({
           >
             {busy === 'customize' ? t('Création…') : t('Personnaliser')}
           </Button>
-          <Button
-            variant="primary"
-            type="button"
-            disabled={!quiz || busy !== null}
-            onClick={() => quiz && onPlay(quiz)}
-          >
+          <Button variant="play" type="button" disabled={!quiz || busy !== null} onClick={() => quiz && onPlay(quiz)}>
             {busy === 'play' ? t('Lancement…') : t('Jouer maintenant')}
           </Button>
         </div>

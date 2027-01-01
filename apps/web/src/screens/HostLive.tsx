@@ -1052,7 +1052,7 @@ export function HostLive() {
 
                 <div className="hostlive-controls">
                   <Button
-                    variant="primary"
+                    variant="play"
                     type="button"
                     aria-disabled={!canLaunch || actionPending}
                     aria-describedby={!canLaunch ? 'hostlive-launch-reason' : undefined}
@@ -1276,7 +1276,7 @@ export function HostLive() {
                         ))}
                       </select>
                       <Button
-                        variant="primary"
+                        variant="play"
                         type="button"
                         disabled={actionPending || !relaunchQuizId}
                         onClick={() => void relaunch()}

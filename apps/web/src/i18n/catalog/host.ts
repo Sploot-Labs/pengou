@@ -39,7 +39,7 @@ export const host = defineCatalog({
     'Chargement de vos quiz…': 'Loading your quizzes…',
     'Pas encore de quiz. On vous fait de la place : créez-en un pour démarrer.':
       "No quizzes yet. We've made room for you: create one to get started.",
-    'Modifié le {date}, {questions}': 'Edited on {date}, {questions}',
+    'Modifié le {date}': 'Edited on {date}',
     'Ouvrir →': 'Open →',
     Lancer: 'Start',
     'Archiver le quiz {title}': 'Archive the quiz {title}',
@@ -282,7 +282,7 @@ export const host = defineCatalog({
     'Chargement de vos quiz…': 'Cargando tus quiz…',
     'Pas encore de quiz. On vous fait de la place : créez-en un pour démarrer.':
       'Aún no tienes quiz. Te hemos hecho sitio: crea uno para empezar.',
-    'Modifié le {date}, {questions}': 'Modificado el {date}, {questions}',
+    'Modifié le {date}': 'Modificado el {date}',
     'Ouvrir →': 'Abrir →',
     Lancer: 'Iniciar',
     'Archiver le quiz {title}': 'Archivar el quiz {title}',

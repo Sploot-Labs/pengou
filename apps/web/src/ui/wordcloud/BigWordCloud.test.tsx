@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { composite, contrast, parseHex } from '../../theme/contrast'
 import { BigWordCloud } from './BigWordCloud'
 import { hashKey } from './layout'
 
@@ -229,5 +232,33 @@ describe('BigWordCloud', () => {
       render(<BigWordCloud {...base} words={[]} />)
       expect(screen.getByText('En attente des premières idées…').closest('[aria-hidden="true"]')).toBeNull()
     })
+  })
+})
+
+describe('fond du nuage', () => {
+  const cssPath = ['apps/web/src/prototype.css', 'src/prototype.css']
+    .map((p) => join(process.cwd(), p))
+    .find(existsSync)
+  const css = cssPath ? readFileSync(cssPath, 'utf8') : ''
+  const rule = (selector: string) => {
+    const start = css.indexOf(`\n${selector} {`)
+    expect(start, selector).toBeGreaterThanOrEqual(0)
+    return css.slice(start, css.indexOf('}', start))
+  }
+
+  it("laisse voir le fond de l'écran, le même que celui des questions", () => {
+    for (const selector of ['.bigcloud', '.bigcloud__stage']) {
+      expect(rule(selector)).not.toMatch(/background|border-radius/)
+    }
+    expect(css).not.toContain('.bigcloud__stage::before')
+    expect(css).not.toContain('bigcloud-twinkle')
+  })
+
+  it('garde les mots peu cités lisibles sur ce fond', () => {
+    expect(rule('.bigcloud__word[data-small="true"] .bigcloud__text')).toContain('opacity: 0.85;')
+    const words = [...css.matchAll(/--wc-text: (#\w{6});/g)].map((m) => parseHex(m[1] ?? ''))
+    expect(words).toHaveLength(7)
+    const stage = parseHex('#121a48')
+    for (const word of words) expect(contrast(composite(word, stage, 0.85), stage)).toBeGreaterThanOrEqual(3)
   })
 })

@@ -75,6 +75,7 @@ describe('HostLive, relance au podium', () => {
     const select = await screen.findByLabelText('Quiz de la prochaine partie')
     await screen.findByRole('option', { name: 'Quiz B' })
     fireEvent.change(select, { target: { value: 'quizB' } })
+    expect(screen.getByRole('button', { name: 'Relancer une partie' })).toHaveClass('ab-button--play')
     fireEvent.click(screen.getByRole('button', { name: 'Relancer une partie' }))
 
     await waitFor(() => expect(mockEmitAck).toHaveBeenCalledWith('host:relaunch', { quizId: 'quizB' }))
@@ -114,6 +115,7 @@ describe('HostLive, relance au podium', () => {
 
   it('pas de contrôle de relance hors podium', () => {
     renderHostLive()
+    expect(screen.getByRole('button', { name: 'Lancer la partie' })).toHaveClass('ab-button--play')
     expect(screen.queryByRole('button', { name: 'Relancer une partie' })).toBeNull()
   })
 })

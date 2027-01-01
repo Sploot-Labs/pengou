@@ -223,6 +223,7 @@ describe('HostEditor : archivage', () => {
 
     expect(await screen.findByText(/Ce quiz est archivé\./)).toBeInTheDocument()
     const launch = screen.getByRole('button', { name: 'Lancer la partie' })
+    expect(launch).toHaveClass('ab-button--play')
     expect(launch).toHaveAttribute('aria-disabled', 'true')
     expect(launch).toHaveAccessibleDescription(/Ce quiz est archivé/)
     // Contenu toujours modifiable, mais pas de second « Archiver ».
