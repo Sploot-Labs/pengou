@@ -39,6 +39,19 @@ Aucun écran à toucher.
   par cue via `reducedMotion`).
 - Le son est opt-in : `sound.unlock()` sur un geste utilisateur avant toute lecture.
 
+## Décor (ciel, aurore, banquise)
+
+`<Scenery ambiance="…" ice="none|dark|light" />` se place derrière le contenu, en sombre seulement.
+Pour ajouter une ambiance :
+
+1. L'ajouter au type `Ambiance` et à `AMBIANCES` (`scenery/ambiances.ts`) : deux teintes et une force.
+2. Lancer `ambiances.test.ts` : si le blanc passe sous 4,5:1 sur la teinte la plus claire, baisser la force.
+3. La choisir dans `screens/gameAmbiance.ts` (jeu) ou `theme/AdminScenery.tsx` (administration).
+
+Garder le composant monté quand l'ambiance change, pour le fondu. La glace claire ne porte jamais de
+texte : réserver `--ice-low` ou `--ice-high` sous le contenu. Le ciel est peint une fois par ambiance,
+puis seulement déplacé par `transform` : ne pas ajouter de filtre ni de redessin en boucle.
+
 ## Thèmes
 
 `<ThemeProvider theme="app"|"scene" scheme?="light"|"dark">`. Ajouter un thème =

@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { normalizeText, sliderTolerance } from '@splootlabs/quiz'
 import { LanguageSelect } from '../i18n/LanguageSelect'
 import { useT } from '../i18n/useT'
-import { useCue, useSound } from '../motion/index.js'
+import { Scenery, useCue, useSound, WaddlePenguin } from '../motion/index.js'
 import { clearPlayerSession, loadPlayerSession, savePlayerSession } from '../realtime/playerSession'
 import { hardReload } from '../realtime/hardReload'
 import { isKickedError } from '../realtime/ackError'
@@ -19,6 +19,7 @@ import {
   type SessionRelaunchedView,
 } from '../realtime/contracts'
 import { ClosingView } from './Podium'
+import { playerScenery } from './gameAmbiance'
 import { placeOrdinal } from './placeOrdinal'
 import { PlayerPoll } from './PlayerPoll'
 import { PlayerQna } from './PlayerQna'
@@ -148,26 +149,6 @@ function tileVars(shape: TileShape): CSSProperties {
     ['--tile-ink' as string]: `var(--ans-${shape}-ink)`,
     ['--tile-shadow' as string]: `var(--ans-${shape}-sh)`,
   } as CSSProperties
-}
-
-/** Pengou qui se dandine sur le lobby (décoratif, aria-hidden) — l'oscillation
- * est portée par `.player-penguin` et coupée sous prefers-reduced-motion. */
-function WaddlePenguin() {
-  return (
-    <svg className="player-penguin" width="150" height="176" viewBox="0 0 64 76" aria-hidden="true" focusable="false">
-      <ellipse cx="32" cy="40" rx="20" ry="28" fill="#12305a" />
-      <ellipse cx="32" cy="46" rx="13" ry="20" fill="#ffffff" />
-      <ellipse cx="13" cy="44" rx="4" ry="12" fill="#12305a" transform="rotate(18 13 44)" />
-      <ellipse cx="51" cy="44" rx="4" ry="12" fill="#12305a" transform="rotate(-18 51 44)" />
-      <circle cx="26" cy="27" r="3" fill="#ffffff" />
-      <circle cx="38" cy="27" r="3" fill="#ffffff" />
-      <circle cx="26.6" cy="27.6" r="1.5" fill="#0b2545" />
-      <circle cx="38.6" cy="27.6" r="1.5" fill="#0b2545" />
-      <path d="M28 32 L36 32 L32 37 Z" fill="#ff7a3c" />
-      <ellipse cx="25" cy="69" rx="6" ry="2.6" fill="#ff7a3c" />
-      <ellipse cx="39" cy="69" rx="6" ry="2.6" fill="#ff7a3c" />
-    </svg>
-  )
 }
 
 function evaluateMcq(correct: McqCorrect, optionIndex: number | null): ResultKind {
@@ -916,7 +897,8 @@ export function PlayerLive() {
   }
 
   return (
-    <main className="player-screen" id="contenu-principal" tabIndex={-1}>
+    <main className="player-screen" id="contenu-principal" tabIndex={-1} data-phase={phase}>
+      <Scenery {...playerScenery(phase)} iceLevel="low" />
       <SoundToggle className="ab-soundtoggle--fixed" />
       {connection !== 'online' && (
         <p className={`player-net player-net--${connection}`} role="status" aria-live="polite">
@@ -937,7 +919,7 @@ export function PlayerLive() {
 
           <div className="player-lobby__hero">
             <h1>{t('Tu es sur la banquise !')}</h1>
-            <p style={{ color: 'var(--ink-dim)' }}>
+            <p>
               {t('En attente de la colonie')}
               <span className="player-lobby__dots" aria-hidden="true">
                 <span>.</span>
@@ -947,7 +929,7 @@ export function PlayerLive() {
             </p>
           </div>
 
-          <WaddlePenguin />
+          <WaddlePenguin className="player-penguin" />
 
           <div className="player-floe player-floe--back" aria-hidden="true" />
           <div className="player-floe player-floe--front" aria-hidden="true" />

@@ -59,7 +59,14 @@ body {
    (`.host-launch__warning`, `.ab-button--primary`…) l'emporte sans avoir à
    se préfixer par `.prototype-root`. */
 .prototype-root {
+  /* Hauteurs de la banquise du décor (motion/scenery), à réserver sous le contenu. */
+  --ice-high: 12vh;
+  --ice-low: 7vh;
+  /* Contexte d'empilement du décor, posé derrière le contenu mais devant ce fond. */
+  position: relative;
+  isolation: isolate;
   min-height: 100vh;
+  min-height: 100dvh;
   background: var(--stage);
   color: var(--ink);
   font-family: var(--font-body);

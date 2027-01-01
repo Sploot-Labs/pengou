@@ -5,6 +5,7 @@ import {
   Confetti,
   CountUp,
   PhaseTransition,
+  Scenery,
   useCue,
   useFocusOnMount,
   useReducedMotion,
@@ -34,6 +35,8 @@ import { AnswerShape, JoinInvite, Logo, PinDisplay, SoundToggle, TimerRing } fro
 import { PodiumCredits } from '../ui/SourceCredit'
 import { QuestionImage } from '../ui/QuestionImage'
 import { promptSizeTier, useFitToScreen } from '../ui/bigPromptFit'
+import { useLobbyIce } from '../ui/lobbyIce'
+import { bigScreenAmbiance } from './gameAmbiance'
 import { ClosingView, ConversionFooter, PodiumView } from './Podium'
 import { useT } from '../i18n/useT'
 import { t, tp as tpNow } from '../i18n/t'
@@ -177,6 +180,7 @@ function BigScreenInner() {
   const focusPhaseHeading = useFocusOnMount<HTMLHeadingElement>()
   // Énoncé long : palier de taille selon la longueur, puis réduction mesurée si l'énoncé, l'image
   // et les réponses ne tiennent toujours pas dans la hauteur de l'écran.
+  const lobbyIce = useLobbyIce(players)
   const fitRef = useFitToScreen<HTMLDivElement>(`${phase}:${question?.id ?? ''}:${reading?.prompt ?? ''}`)
 
   /* ---------------------------------------------------------------- */
@@ -660,8 +664,19 @@ function BigScreenInner() {
     )
   }
 
+  const sky = (
+    <Scenery
+      ambiance={bigScreenAmbiance(phase, question?.type ?? null)}
+      ice="light"
+      iceLevel={phase === 'lobby' ? lobbyIce.level : phase === 'podium' ? 'high' : 'low'}
+      penguins={phase === 'podium' || (phase === 'lobby' && lobbyIce.level === 'high')}
+    />
+  )
+
   return (
-    <main className="big-screen" id="contenu-principal" tabIndex={-1}>
+    <main className="big-screen" data-phase={phase} id="contenu-principal" tabIndex={-1}>
+      {/* Hors de <PhaseTransition> : le ciel reste en place pendant que le contenu change. */}
+      {sky}
       <SoundToggle className="ab-soundtoggle--fixed" />
       {/* Coupure réseau : jamais un gel silencieux — voir le commentaire de
           `connection` plus haut. Superposé au contenu de phase (qui reste
@@ -688,7 +703,7 @@ function BigScreenInner() {
 
       <PhaseTransition phaseKey={cloudLive ? `cloud-live-${question?.id}` : phase} className="big-phase-layer">
         {phase === 'lobby' && (
-          <div className="big-lobby">
+          <div className="big-lobby" ref={lobbyIce.ref}>
             <Logo />
             <div>
               <h1 className="ab-hero-title" ref={focusPhaseHeading} tabIndex={-1}>
@@ -705,7 +720,7 @@ function BigScreenInner() {
                 <JoinInvite pin={pin} />
               </div>
             ) : (
-              <p style={{ color: 'var(--ink-dim)' }}>{t("PIN indisponible, demandez-le à l'hôte.")}</p>
+              <p className="big-lobby__empty">{t("PIN indisponible, demandez-le à l'hôte.")}</p>
             )}
 
             {players.length === 0 ? (

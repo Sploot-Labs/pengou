@@ -1,0 +1,180 @@
+/* Décor commun (voir Scenery.tsx) : derrière le contenu, sans filtre ni redessin. Seuls des
+   `transform` et des opacités bougent, ce que le téléphone compose sans repeindre. */
+.scenery {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* L'administration claire n'a pas de décor. Le choix fait dans l'en-tête passe avant le système ;
+   la scène de jeu, toujours sombre, l'affiche dans tous les cas. */
+[data-theme="app"] .scenery {
+  display: none;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-scheme="light"]) .scenery {
+    display: block;
+  }
+}
+html[data-scheme="dark"] .scenery {
+  display: block;
+}
+/* Téléphone et pilotage peuvent défiler : le décor suit la page, pour que la glace claire reste sous le
+   contenu. Le grand écran, lui, tient dans la fenêtre, sauf si elle est basse ou étroite. */
+html [data-theme="scene"] .scenery {
+  display: block;
+  position: absolute;
+}
+@media (min-width: 900px) and (min-height: 640px) {
+  html .big-screen > .scenery {
+    position: fixed;
+  }
+}
+
+/* Ce que les pages adaptent quand le décor est visible : en-tête translucide, et place de la
+   banquise sombre sous l'accueil et les écrans d'entrée. */
+@media (prefers-color-scheme: dark) {
+  html:not([data-scheme="light"]) {
+    --shell-header-alpha: 80%;
+    --ice-room: 120px;
+  }
+}
+html[data-scheme="dark"] {
+  --shell-header-alpha: 80%;
+  --ice-room: 120px;
+}
+.prototype-root:has(> .scenery > .scenery__ice) {
+  padding-bottom: var(--ice-room, 0);
+}
+
+/* Écrans de travail : le ciel reste en haut de page et s'efface avant le contenu. */
+.scenery[data-ambiance="work"] {
+  position: absolute;
+  bottom: auto;
+  height: 260px;
+  -webkit-mask-image: linear-gradient(#000 40%, transparent);
+  mask-image: linear-gradient(#000 40%, transparent);
+}
+
+.scenery__stars {
+  position: absolute;
+  inset: 0;
+  opacity: 0.5;
+  background-image: radial-gradient(#ffffff 1.2px, transparent 1.7px), radial-gradient(#bfe4f2 1px, transparent 1.5px);
+  background-position:
+    20px 30px,
+    60px 80px;
+  background-size:
+    137px 113px,
+    89px 151px;
+  -webkit-mask-image: linear-gradient(#000, transparent 65%);
+  mask-image: linear-gradient(#000, transparent 65%);
+}
+
+.scenery__sky {
+  position: absolute;
+  top: 0;
+  left: -6%;
+  width: 112%;
+  height: 72%;
+  max-height: 72vh;
+}
+.scenery[data-ambiance="work"] .scenery__sky {
+  height: 100%;
+}
+.scenery__aurora {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.scenery__aurora[data-leaving] {
+  opacity: 0;
+}
+
+/* Banquise à deux plans. La clarté de la glace interdit d'y poser du texte : les écrans réservent
+   sa hauteur en bas (`--ice-high`, `--ice-low` dans tokens.css ; `--ice-room` ci-dessus). */
+.scenery__ice {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--ice-high);
+}
+.scenery__ice[data-level="low"] {
+  height: var(--ice-low);
+}
+.scenery__ice[data-ice="dark"] {
+  height: 120px;
+}
+.scenery__ice i {
+  position: absolute;
+  inset: 0;
+  background: #9fd3e6;
+  clip-path: polygon(0 30%, 14% 8%, 31% 26%, 50% 4%, 68% 24%, 86% 6%, 100% 22%, 100% 100%, 0 100%);
+  transform: scaleX(-1.1);
+}
+.scenery__ice i + i {
+  top: 26%;
+  background: #ddf3fa;
+  transform: none;
+}
+.scenery__ice[data-ice="dark"] i {
+  background: #1d2966;
+}
+.scenery__ice[data-ice="dark"] i + i {
+  background: #28377d;
+}
+
+.scenery__penguin {
+  position: absolute;
+  bottom: 45%;
+  left: 7%;
+  transform-origin: 50% 90%;
+}
+.scenery__penguin:nth-of-type(2) {
+  left: 84%;
+}
+.scenery__penguin:nth-of-type(3) {
+  left: 91%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scenery__sky {
+    animation: scenery-sway 16s ease-in-out infinite alternate;
+  }
+  .scenery__aurora {
+    transition: opacity 1s ease-in-out;
+  }
+  @starting-style {
+    .scenery__aurora {
+      opacity: 0;
+    }
+  }
+  .scenery__penguin {
+    animation: scenery-waddle 1.6s ease-in-out infinite;
+  }
+  .scenery__penguin:nth-of-type(2) {
+    animation-delay: -0.5s;
+  }
+  .scenery__penguin:nth-of-type(3) {
+    animation-delay: -1.1s;
+  }
+}
+@keyframes scenery-sway {
+  from {
+    transform: translateX(-2%) scaleY(0.94);
+  }
+  to {
+    transform: translateX(2%) scaleY(1.06);
+  }
+}
+@keyframes scenery-waddle {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}

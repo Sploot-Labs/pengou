@@ -89,7 +89,7 @@ export function ClosingView({ quizTitle, headingRef, audience }: ClosingViewProp
       <h1 className="ab-hero-title" ref={headingRef} tabIndex={-1}>
         {audience === 'room' ? t('Merci pour vos réponses') : t('Merci pour tes réponses')}
       </h1>
-      {quizTitle && <p style={{ color: 'var(--ink-dim)' }}>{quizTitle}</p>}
+      {quizTitle && <p>{quizTitle}</p>}
     </div>
   )
 }
@@ -115,7 +115,7 @@ export function PodiumView({
         <h1 className="ab-hero-title" ref={headingRef} tabIndex={-1}>
           {t('Classement final')}
         </h1>
-        {quizTitle && <p style={{ color: 'var(--ink-dim)' }}>{quizTitle}</p>}
+        {quizTitle && <p>{quizTitle}</p>}
       </div>
 
       {/* Ordre DOM 1-2-3 (lecture/tabulation logique) ; `order` CSS dessine la
@@ -158,7 +158,7 @@ export function PodiumView({
           aria-label={t('Classement complet')}
           style={{ width: '100%', display: 'flex', justifyContent: 'center' }}
         >
-          <div style={{ width: 'min(560px, 100%)' }}>
+          <div className="podium-ranking">
             <h2 style={{ marginBottom: 'var(--space-3)' }}>{t('Classement complet')}</h2>
             <ol className="podium-list">
               {rest.map((p, index) => (

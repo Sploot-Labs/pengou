@@ -128,6 +128,11 @@ describe('verdict « juste » du joueur, sur aplat clair', () => {
     expect(prototypeCss).toMatch(/\.player-qhead,\s+\.player-verdict__meta \{\s+padding-right: 52px;/)
   })
 
+  it('« raté » et « temps écoulé » laissent voir le ciel, « juste » reste une glace claire', () => {
+    expect(rule('.player-verdict--rate,\n.player-verdict--timeout')).not.toContain('background')
+    expect(rule('.player-verdict--juste')).toContain('background: #ddf3fa;')
+  })
+
   it("couvre tout l'écran du téléphone", () => {
     expect(rule('.player-screen')).toContain('min-height: 100dvh;')
   })
