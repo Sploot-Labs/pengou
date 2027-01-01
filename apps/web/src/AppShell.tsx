@@ -3,6 +3,7 @@ import { SessionProvider } from './api/auth'
 import { WorkspaceProvider } from './api/workspace-context'
 import { useT } from './i18n/useT'
 import { MotionProvider } from './motion/index.js'
+import { AdminScenery } from './theme/AdminScenery'
 import { ThemeProvider } from './theme/ThemeProvider'
 import { VerifyEmailBanner } from './ui/VerifyEmailBanner'
 import './tokens.css'
@@ -39,6 +40,7 @@ export function AppShell() {
         <MotionProvider>
           <ThemeProvider theme="app">
             <div className="prototype-root">
+              <AdminScenery />
               <SkipLink />
               <VerifyEmailBanner />
               <Outlet />

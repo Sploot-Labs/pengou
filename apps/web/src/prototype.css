@@ -386,7 +386,8 @@
   gap: var(--space-3);
   padding: var(--space-3) var(--space-5);
   border-bottom: 1px solid var(--line);
-  background: var(--stage-2);
+  /* En sombre, l'en-tête laisse deviner le ciel (--shell-header-alpha, motion/scenery). */
+  background: color-mix(in srgb, var(--stage-2) var(--shell-header-alpha, 100%), transparent);
   flex-wrap: wrap;
 }
 
@@ -1191,6 +1192,11 @@ fieldset.host-field > legend {
   cursor: text;
 }
 
+/* Hors de la carte, le texte est posé sur le ciel : l'encre atténuée n'y serait plus assez lisible. */
+.join-screen > :is(.join-hint, .join-subtitle) {
+  color: var(--ink-strong);
+}
+
 .join-hint {
   font-size: 14px;
   color: var(--ink-dim);
@@ -1284,8 +1290,13 @@ fieldset.host-field > legend {
   min-height: 100dvh;
   max-width: 430px;
   margin: 0 auto;
-  padding: 40px 16px 24px;
+  /* Place de la banquise claire du décor : rien ne doit s'y poser. L'attente a la sienne. */
+  --player-foot: calc(var(--ice-low) + 12px);
+  padding: 40px 16px var(--player-foot);
   gap: var(--space-3);
+}
+.player-screen[data-phase="waiting"] {
+  --player-foot: 24px;
 }
 
 /* Barre d'identité fine (PIN + score) — présente hors question, pour garder
@@ -1325,7 +1336,7 @@ fieldset.host-field > legend {
 .player-lobby__pin {
   font-family: var(--font-mono);
   font-size: 15px;
-  color: var(--ink-dim);
+  color: var(--ink-strong);
 }
 
 /* Le bouton son (.ab-soundtoggle--fixed, 44px à 12px du bord) se pose sur
@@ -1556,6 +1567,9 @@ fieldset.host-field > legend {
   line-height: 1.2;
   text-align: left;
   text-wrap: balance;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--stage-2);
 }
 
 .player-question__spacer {
@@ -1855,8 +1869,8 @@ fieldset.host-field > legend {
    les bords, comme la maquette. */
 .player-verdict {
   flex: 1;
-  margin: -40px -16px -24px;
-  padding: 44px 24px 32px;
+  margin: -40px -16px calc(-1 * var(--player-foot));
+  padding: 44px 24px calc(var(--player-foot) + 8px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1869,7 +1883,6 @@ fieldset.host-field > legend {
 }
 .player-verdict--rate,
 .player-verdict--timeout {
-  background: var(--stage);
   color: #ffffff;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -2093,7 +2106,7 @@ fieldset.host-field > legend {
 
 /* ---- Podium joueur (fin de partie) ------------------------------------ */
 .player-result {
-  flex: 1;
+  margin: auto 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2102,6 +2115,8 @@ fieldset.host-field > legend {
   text-align: center;
   padding: clamp(var(--space-4), 5vw, var(--space-5));
   border-radius: var(--radius-lg);
+  /* Le score corail ne se lirait pas sur le ciel rose et doré de la fin de partie. */
+  background: var(--stage-2);
 }
 
 .player-result__points {
@@ -2127,6 +2142,63 @@ fieldset.host-field > legend {
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
+  /* La banquise du décor est claire : rien ne doit s'y poser. Sa hauteur est réservée ici, donc
+     prise en compte par useFitToScreen et useLobbyIce. */
+  padding-bottom: calc(var(--ice-low) + var(--space-2));
+}
+.big-screen[data-phase="podium"],
+.big-screen:has(.big-lobby[data-ice="high"]) {
+  padding-bottom: calc(var(--ice-high) + var(--space-2));
+}
+
+/* « Rejoindre » est posé à même le ciel, sans carte. */
+[data-theme="scene"] .join-screen :is(.join-tagline, .join-hint) {
+  color: var(--ink-strong);
+}
+[data-theme="scene"] .join-error {
+  background: color-mix(in srgb, var(--danger) 22%, var(--stage-2));
+}
+.hostlive-shell {
+  padding-bottom: calc(var(--ice-low) + var(--space-2));
+}
+
+/* Petits textes posés sur le ciel : une pastille sombre leur garde un contraste constant. */
+.big-live__answered,
+.big-auto-countdown,
+.big-lobby__tagline,
+.big-lobby__proof,
+.big-lobby__empty,
+.big-screen .podium-convert,
+.big-screen .podium-credits {
+  align-self: center;
+  width: fit-content;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--stage-2);
+}
+/* Classement complet sur deux colonnes quand la largeur le permet : il se lit de haut en bas. */
+@media (min-width: 900px) {
+  .big-screen .podium-ranking {
+    width: min(880px, 100%);
+  }
+  .big-screen .podium-list {
+    display: block;
+    columns: 2;
+    column-gap: var(--space-3);
+  }
+  .big-screen .podium-list__item {
+    break-inside: avoid;
+    margin-bottom: var(--space-2);
+  }
+}
+.big-screen .podium-ranking {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--stage-2);
+}
+.big-screen .join-invite__hint,
+.big-screen .big-distribution__count {
+  color: var(--ink-strong);
 }
 
 /* Pendant la partie, le rappel « Rejoignez sur… » occupe le haut de
@@ -2161,6 +2233,62 @@ fieldset.host-field > legend {
   justify-content: center;
   gap: var(--space-5);
   text-align: center;
+}
+
+/* Un titre long pousserait le code et les pseudos hors de l'écran ou sur la glace. */
+.big-lobby .ab-hero-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* Projecteur : le salon tient toujours dans l'écran. Quand la banquise a dû s'abaisser, les pseudos se
+   resserrent, puis leur liste défile seule : aucun ne finit sur la glace. */
+@media (min-width: 900px) and (min-height: 640px) {
+  .big-screen:has(.big-lobby[data-ice="low"]) {
+    height: 100vh;
+    height: 100dvh;
+  }
+  .big-lobby[data-ice="low"] {
+    min-height: 0;
+    gap: var(--space-3);
+  }
+  .big-lobby[data-ice="low"] :is(.big-lobby__tagline, .big-lobby__proof) {
+    display: none;
+  }
+  .big-lobby[data-ice="low"] .big-players {
+    min-height: 0;
+    max-width: none;
+    overflow-y: auto;
+    scrollbar-width: none;
+    gap: 6px;
+  }
+  .big-lobby[data-ice="low"] .big-players__chip {
+    padding: 2px 10px;
+    font-size: 0.85rem;
+  }
+}
+@media (max-height: 800px) {
+  .big-lobby {
+    gap: var(--space-3);
+  }
+  .big-lobby__proof {
+    display: none;
+  }
+  .big-screen[data-phase="podium"] {
+    /* Espacement du podium (PodiumView), resserré pour tenir sur un projecteur 1280 x 720. */
+    --space-5: 16px;
+  }
+  .big-screen .podium-step--gold .podium-step__block {
+    height: 144px;
+  }
+  .big-screen .podium-step--silver .podium-step__block {
+    height: 112px;
+  }
+  .big-screen .podium-step--bronze .podium-step__block {
+    height: 88px;
+  }
 }
 
 /* PIN et QR côte à côte : empilés, le lobby dépassait 720px de haut et
@@ -2216,7 +2344,10 @@ fieldset.host-field > legend {
   text-wrap: balance;
   max-width: var(--prompt-measure, 18ch);
   margin: 0 auto;
-  padding: var(--space-4);
+  /* Panneau opaque : l'énoncé se lit au vidéoprojecteur quel que soit le ciel derrière. */
+  padding: calc(var(--space-4) * var(--prompt-fit, 1)) var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--stage-2);
 }
 
 /* Énoncé long : texte plus petit et colonne plus large, pour que les réponses restent à l'écran. */
@@ -2236,19 +2367,6 @@ fieldset.host-field > legend {
   --prompt-size: clamp(1.4rem, 0.85rem + 1.4vw, 2.1rem);
   --prompt-measure: 48ch;
   line-height: 1.2;
-}
-
-/* Brand gradient glow behind the hero question (decorative, no text on it). */
-.big-live__prompt::before {
-  content: "";
-  position: absolute;
-  inset: -10% -5%;
-  z-index: -1;
-  background: var(--grad-brand);
-  filter: blur(60px);
-  opacity: 0.25;
-  border-radius: 50%;
-  pointer-events: none;
 }
 
 .big-live__answered {
@@ -2324,7 +2442,7 @@ fieldset.host-field > legend {
 
 .big-lobby__tagline {
   color: var(--ink-dim);
-  margin-top: var(--space-2);
+  margin: var(--space-2) auto 0;
 }
 
 .big-lobby__proof {
@@ -2377,9 +2495,9 @@ fieldset.host-field > legend {
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
-  background: var(--surface);
+  background: var(--stage-2);
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: 999px;
   font-size: var(--fs-small);
   color: var(--ink-dim);
 }
@@ -2601,8 +2719,11 @@ fieldset.host-field > legend {
   color: var(--stage);
 }
 
-.podium-list {
+.podium-ranking {
   width: min(560px, 100%);
+}
+.podium-list {
+  width: 100%;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -3883,7 +4004,8 @@ p.source-credit {
   font-size: var(--fs-title);
   max-width: none;
   margin: 0;
-  padding: var(--space-2);
+  justify-self: center;
+  padding: var(--space-2) var(--space-4);
 }
 .big-live--cloud .ab-timer__value {
   font-size: 2.25rem;
@@ -5269,10 +5391,6 @@ p.source-credit {
   font-size: calc(var(--fs-title) * var(--prompt-fit, 1));
   max-width: 60rem;
   padding: 0;
-}
-
-.big-qna--compact .big-live__prompt::before {
-  display: none;
 }
 
 .big-qna__more {

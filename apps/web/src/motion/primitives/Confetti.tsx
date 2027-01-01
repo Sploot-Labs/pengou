@@ -16,7 +16,7 @@ export function Confetti({ active }: { active: boolean }) {
     if (!ctx) return
     canvas.width = canvas.offsetWidth
     canvas.height = canvas.offsetHeight
-    const colors = ['#e88a3c', '#4fa3a0', '#f2a900', '#d96a52']
+    const colors = ['#ff8a52', '#ffd15e', '#35cbec', '#ff9ec4']
     const parts = Array.from({ length: 120 }, (_, i) => ({
       x: Math.random() * canvas.width,
       y: -20 - Math.random() * canvas.height,

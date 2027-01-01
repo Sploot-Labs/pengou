@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { createBrowserRouter, Outlet } from 'react-router-dom'
 import { AppShell } from './AppShell'
+import { Scenery, type SceneryProps } from './motion/index.js'
+import { HOST_SCENERY, JOIN_SCENERY } from './screens/gameAmbiance'
 import { GameSocketProvider } from './realtime/GameSocketProvider'
 import { RequireAuth } from './RequireAuth'
 import { BigScreen } from './screens/BigScreen'
@@ -36,9 +38,10 @@ import { ThemeProvider } from './theme/ThemeProvider'
  * n'est pas concerné ici ; `Podium` est rendu inline par `HostLive` et
  * `BigScreen` et hérite donc de leur thème sans wrapper dédié.
  */
-export function SceneRoute({ children }: { children: ReactNode }) {
+export function SceneRoute({ scenery, children }: { scenery?: SceneryProps; children: ReactNode }) {
   return (
     <ThemeProvider theme="scene" scheme="dark">
+      {scenery && <Scenery {...scenery} />}
       {children}
     </ThemeProvider>
   )
@@ -146,7 +149,7 @@ export const router = createBrowserRouter([
               // Partie en cours : une nouvelle version des CGU ne la coupe pas (voir RequireAuth).
               // Seul écran protégé ouvert à l'hôte invité de la démonstration.
               <RequireAuth allowPendingTerms allowGuest>
-                <SceneRoute>
+                <SceneRoute scenery={HOST_SCENERY}>
                   <HostLive />
                 </SceneRoute>
               </RequireAuth>
@@ -222,7 +225,7 @@ export const router = createBrowserRouter([
       {
         path: '/join',
         element: (
-          <SceneRoute>
+          <SceneRoute scenery={JOIN_SCENERY}>
             <Join />
           </SceneRoute>
         ),

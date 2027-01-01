@@ -73,8 +73,12 @@
   /* Fond posé sur le wrapper lui-même : la scène ne dépend plus du fond de
      .prototype-root derrière elle. */
   background: var(--stage);
+  /* Le décor se glisse entre ce fond et le contenu. */
+  position: relative;
+  isolation: isolate;
   color: #ffffff;
   min-height: 100vh;
+  min-height: 100dvh;
 
   --font-display: "Fredoka", "Trebuchet MS", ui-sans-serif, system-ui, sans-serif;
   --font-body: "Nunito Sans", system-ui, ui-sans-serif, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
